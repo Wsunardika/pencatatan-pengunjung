@@ -71,7 +71,7 @@
     /* Ringkasan Statistik */
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(2, 1fr);
       gap: 14px;
       margin-bottom: 20px;
     }
@@ -111,6 +111,10 @@
 
     .stat-value.highlight {
       color: var(--warning);
+    }
+
+    .stat-value.success {
+      color: var(--success);
     }
 
     /* Form Input Masuk */
@@ -356,42 +360,27 @@
       .search-input {
         max-width: 100%;
       }
-      /* Statistik tetap 3 kartu sejajar ke samping di HP */
+      /* Statistik 2 kolom (2x2) juga di HP */
       .stats-grid {
-        grid-template-columns: repeat(3, 1fr);
-        gap: 8px;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
       }
       .stat-card {
-        padding: 10px 8px;
+        padding: 12px 14px;
         display: flex;
         flex-direction: column;
       }
       .stat-label {
-        font-size: 0.62rem;
-        letter-spacing: 0.02em;
+        font-size: 0.72rem;
         line-height: 1.35;
       }
       .stat-value {
-        font-size: 1.25rem;
-        gap: 4px;
-        flex-wrap: nowrap;
+        font-size: 1.4rem;
         margin-top: auto;
         padding-top: 4px;
       }
       .stat-unit {
-        font-size: 0.68rem;
-      }
-    }
-
-    @media (max-width: 380px) {
-      .stat-card {
-        padding: 10px 6px;
-      }
-      .stat-value {
-        font-size: 1.1rem;
-      }
-      .stat-unit {
-        font-size: 0.62rem;
+        font-size: 0.8rem;
       }
     }
   </style>
@@ -409,16 +398,20 @@
     <!-- Statistik Singkat -->
     <div class="stats-grid">
       <div class="stat-card">
-        <div class="stat-label">Masih di Dalam</div>
-        <div class="stat-value highlight" id="statActive">0 <span class="stat-unit">(0 orang)</span></div>
-      </div>
-      <div class="stat-card">
         <div class="stat-label">Total Kunjungan Hari Ini</div>
-        <div class="stat-value" id="statTodayVisits">0</div>
+        <div class="stat-value" id="statTodayVisits">0 <span class="stat-unit">kunjungan</span></div>
       </div>
       <div class="stat-card">
         <div class="stat-label">Total Pengunjung Hari Ini</div>
         <div class="stat-value" id="statTodayPeople">0 <span class="stat-unit">orang</span></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Masih di Dalam</div>
+        <div class="stat-value highlight" id="statActive">0 <span class="stat-unit">(0 orang)</span></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Keluar</div>
+        <div class="stat-value success" id="statKeluar">0 <span class="stat-unit">(0 orang)</span></div>
       </div>
     </div>
 
@@ -593,6 +586,8 @@
 
       const todayList = visitors.filter(v => v.tanggal === today);
       const todayPeople = todayList.reduce((sum, v) => sum + Number(v.jumlah), 0);
+      const keluarList = todayList.filter(v => v.waktuKeluar);
+      const keluarPeople = keluarList.reduce((sum, v) => sum + Number(v.jumlah), 0);
 
       document.getElementById('statActive').innerHTML =
         `${activeList.length} <span class="stat-unit">(${activePeople} orang)</span>`;
@@ -600,6 +595,8 @@
         `${todayList.length} <span class="stat-unit">kunjungan</span>`;
       document.getElementById('statTodayPeople').innerHTML =
         `${todayPeople} <span class="stat-unit">orang</span>`;
+      document.getElementById('statKeluar').innerHTML =
+        `${keluarList.length} <span class="stat-unit">(${keluarPeople} orang)</span>`;
     }
 
     // Render Tabel (Pengunjung aktif selalu di paling atas)
