@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pencatatan Pengunjung Masuk & Keluar</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --success-hover: #15803d;
+      --warning: #ea580c;
+      --warning-hover: #c2410c;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --active-row: #fff7ed;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .clock-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--primary);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    /* Ringkasan Statistik */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+
+    .stat-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 600;
+    }
+
+    .stat-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-top: 4px;
+      color: var(--text);
+    }
+
+    .stat-value.highlight {
+      color: var(--warning);
+    }
+
+    /* Form Input Masuk */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+      color: var(--text);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 2fr 2fr 1fr auto;
+      gap: 12px;
+      align-items: end;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-group label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    input, select {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.15s;
+      background: #fff;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      padding: 10px 18px;
+      transition: background-color 0.15s, transform 0.05s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-masuk {
+      background-color: var(--primary);
+      color: #fff;
+      height: 42px;
+      padding: 0 22px;
+    }
+
+    .btn-masuk:hover {
+      background-color: var(--primary-hover);
+    }
+
+    .btn-keluar {
+      background-color: var(--warning);
+      color: #fff;
+      padding: 6px 14px;
+      font-size: 0.85rem;
+    }
+
+    .btn-keluar:hover {
+      background-color: var(--warning-hover);
+    }
+
+    .btn-secondary {
+      background-color: #f8fafc;
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+      padding: 8px 14px;
+    }
+
+    .btn-secondary:hover {
+      background-color: #e2e8f0;
+    }
+
+    .btn-danger-outline {
+      background-color: #fff;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+      font-size: 0.85rem;
+      padding: 8px 14px;
+    }
+
+    .btn-danger-outline:hover {
+      background-color: #fef2f2;
+    }
+
+    .btn-delete-row {
+      background: transparent;
+      color: var(--muted);
+      padding: 4px 8px;
+      font-size: 0.85rem;
+    }
+
+    .btn-delete-row:hover {
+      color: var(--danger);
+      background: #fef2f2;
+    }
+
+    /* Toolbar Tabel */
+    .table-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .filter-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex: 1;
+    }
+
+    .search-input {
+      min-width: 240px;
+      flex: 1;
+      max-width: 340px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+    }
+
+    .action-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Tabel */
+    .table-wrapper {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.92rem;
+    }
+
+    th {
+      background-color: #f8fafc;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 12px 14px;
+      border-bottom: 2px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tr.row-active {
+      background-color: var(--active-row);
+    }
+
+    tr:hover {
+      background-color: #f8fafc;
+    }
+
+    tr.row-active:hover {
+      background-color: #ffedd5;
+    }
+
+    .badge-time {
+      display: inline-block;
+      background: #e2e8f0;
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+    }
+
+    .badge-time.in {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .badge-count {
+      display: inline-block;
+      background: #eff6ff;
+      color: var(--primary);
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+
+    /* Responsif Mobile */
+    @media (max-width: 768px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+      .btn-masuk {
+        width: 100%;
+      }
+      .search-input {
+        max-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Pencatatan Pengunjung</h1>
+        <p style="font-size: 0.88rem; color: var(--muted);">Sistem log keluar-masuk pengunjung cepat</p>
+      </div>
+      <div class="clock-box" id="liveClock">Memuat waktu...</div>
+    </header>
+
+    <!-- Statistik Singkat -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Masih di Dalam</div>
+        <div class="stat-value highlight" id="statActive">0 <span style="font-size: 0.9rem; font-weight: 500; color: var(--muted);">(0 orang)</span></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Kunjungan Hari Ini</div>
+        <div class="stat-value" id="statTodayVisits">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Pengunjung Hari Ini</div>
+        <div class="stat-value" id="statTodayPeople">0 <span style="font-size: 0.9rem; font-weight: 500; color: var(--muted);">orang</span></div>
+      </div>
+    </div>
+
+    <!-- Form Input Masuk -->
+    <div class="card">
+      <div class="card-title">Input Pengunjung Masuk</div>
+      <form id="visitorForm" class="form-grid">
+        <div class="form-group">
+          <label for="yangDikunjungi">Yang Dikunjungi</label>
+          <input type="text" id="yangDikunjungi" placeholder="Nama staf / bagian / tujuan..." required autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label for="namaPengunjung">Nama Pengunjung</label>
+          <input type="text" id="namaPengunjung" placeholder="Nama lengkap pengunjung..." required autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label for="jumlahPengunjung">Jumlah Pengunjung</label>
+          <input type="number" id="jumlahPengunjung" value="1" min="1" max="999" required />
+        </div>
+        <button type="submit" class="btn-masuk">+ MASUK</button>
+      </form>
+    </div>
+
+    <!-- Tabel Daftar Pengunjung -->
+    <div class="card">
+      <div class="table-toolbar">
+        <div class="filter-group">
+          <input type="text" id="searchInput" class="search-input" placeholder="Cari nama pengunjung atau yang dikunjungi..." />
+          <select id="statusFilter">
+            <option value="ALL">Semua Status</option>
+            <option value="IN">Masih di Dalam</option>
+            <option value="OUT">Sudah Keluar</option>
+          </select>
+        </div>
+        <div class="action-group">
+          <button type="button" class="btn-secondary" id="exportCsvBtn">Export CSV / Excel</button>
+          <button type="button" class="btn-danger-outline" id="clearAllBtn">Hapus Semua</button>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 50px;">No</th>
+              <th>Tanggal</th>
+              <th>Yang Dikunjungi</th>
+              <th>Nama Pengunjung</th>
+              <th style="text-align: center;">Jumlah</th>
+              <th>Waktu Masuk</th>
+              <th>Waktu Keluar</th>
+              <th style="width: 60px; text-align: center;">Hapus</th>
+            </tr>
+          </thead>
+          <tbody id="visitorTableBody">
+            <!-- Data dirender via JavaScript -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'pencatatan_pengunjung_v1';
+    let visitors = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+
+    const form = document.getElementById('visitorForm');
+    const inputTujuan = document.getElementById('yangDikunjungi');
+    const inputNama = document.getElementById('namaPengunjung');
+    const inputJumlah = document.getElementById('jumlahPengunjung');
+    const tableBody = document.getElementById('visitorTableBody');
+    const searchInput = document.getElementById('searchInput');
+    const statusFilter = document.getElementById('statusFilter');
+    const exportCsvBtn = document.getElementById('exportCsvBtn');
+    const clearAllBtn = document.getElementById('clearAllBtn');
+
+    // Update Jam Real-time di Header
+    function updateClock() {
+      const now = new Date();
+      const tanggal = now.toLocaleDateString('id-ID', {
+        weekday: 'long',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      });
+      const jam = formatTime(now);
+      document.getElementById('liveClock').textContent = `${tanggal} • ${jam}`;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // Helper Format Tanggal & Waktu
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatDateDisplay(isoDate) {
+      const [y, m, d] = isoDate.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function formatTime(dateObj) {
+      const h = String(dateObj.getHours()).padStart(2, '0');
+      const m = String(dateObj.getMinutes()).padStart(2, '0');
+      const s = String(dateObj.getSeconds()).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(visitors));
+      renderTable();
+      updateStats();
+    }
+
+    // Event Submit Form Masuk
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const tujuan = inputTujuan.value.trim();
+      const nama = inputNama.value.trim();
+      const jumlah = parseInt(inputJumlah.value, 10) || 1;
+
+      if (!tujuan || !nama) return;
+
+      const now = new Date();
+      const newEntry = {
+        id: Date.now().toString() + Math.random().toString(36).substring(2, 6),
+        tanggal: getTodayISO(),
+        yangDikunjungi: tujuan,
+        namaPengunjung: nama,
+        jumlah: jumlah,
+        waktuMasuk: formatTime(now),
+        waktuKeluar: null,
+        createdAt: now.getTime()
+      };
+
+      visitors.unshift(newEntry);
+      saveData();
+
+      // Reset form dan fokus kembali ke kolom pertama
+      inputTujuan.value = '';
+      inputNama.value = '';
+      inputJumlah.value = '1';
+      inputTujuan.focus();
+    });
+
+    // Fungsi Klik Tombol Keluar
+    window.checkOutVisitor = function (id) {
+      const index = visitors.findIndex(v => v.id === id);
+      if (index !== -1 && !visitors[index].waktuKeluar) {
+        visitors[index].waktuKeluar = formatTime(new Date());
+        saveData();
+      }
+    };
+
+    // Fungsi Hapus Satu Baris
+    window.deleteVisitor = function (id) {
+      if (confirm('Hapus data kunjungan ini?')) {
+        visitors = visitors.filter(v => v.id !== id);
+        saveData();
+      }
+    };
+
+    // Update Statistik Atas
+    function updateStats() {
+      const today = getTodayISO();
+      const activeList = visitors.filter(v => !v.waktuKeluar);
+      const activePeople = activeList.reduce((sum, v) => sum + Number(v.jumlah), 0);
+
+      const todayList = visitors.filter(v => v.tanggal === today);
+      const todayPeople = todayList.reduce((sum, v) => sum + Number(v.jumlah), 0);
+
+      document.getElementById('statActive').innerHTML =
+        `${activeList.length} <span style="font-size: 0.9rem; font-weight: 500; color: var(--muted);">(${activePeople} orang)</span>`;
+      document.getElementById('statTodayVisits').textContent = todayList.length;
+      document.getElementById('statTodayPeople').innerHTML =
+        `${todayPeople} <span style="font-size: 0.9rem; font-weight: 500; color: var(--muted);">orang</span>`;
+    }
+
+    // Render Tabel (Pengunjung aktif selalu di paling atas)
+    function renderTable() {
+      const keyword = searchInput.value.toLowerCase().trim();
+      const filter = statusFilter.value;
+
+      const filtered = visitors
+        .filter(v => {
+          const matchKeyword =
+            v.namaPengunjung.toLowerCase().includes(keyword) ||
+            v.yangDikunjungi.toLowerCase().includes(keyword);
+          if (!matchKeyword) return false;
+          if (filter === 'IN') return v.waktuKeluar === null;
+          if (filter === 'OUT') return v.waktuKeluar !== null;
+          return true;
+        })
+        .sort((a, b) => {
+          // Prioritaskan yang belum keluar (waktuKeluar === null) di urutan teratas
+          if (a.waktuKeluar === null && b.waktuKeluar !== null) return -1;
+          if (a.waktuKeluar !== null && b.waktuKeluar === null) return 1;
+          return b.createdAt - a.createdAt;
+        });
+
+      if (filtered.length === 0) {
+        tableBody.innerHTML = `
+          <tr>
+            <td colspan="8" class="empty-state">
+              Belum ada data pengunjung yang ditampilkan.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tableBody.innerHTML = filtered
+        .map((v, idx) => {
+          const isActive = v.waktuKeluar === null;
+          const keluarCell = isActive
+            ? `<button type="button" class="btn-keluar" onclick="checkOutVisitor('${v.id}')">KELUAR</button>`
+            : `<span class="badge-time">${v.waktuKeluar}</span>`;
+
+          return `
+            <tr class="${isActive ? 'row-active' : ''}">
+              <td>${idx + 1}</td>
+              <td>${formatDateDisplay(v.tanggal)}</td>
+              <td><strong>${escapeHtml(v.yangDikunjungi)}</strong></td>
+              <td>${escapeHtml(v.namaPengunjung)}</td>
+              <td style="text-align: center;"><span class="badge-count">${v.jumlah}</span></td>
+              <td><span class="badge-time in">${v.waktuMasuk}</span></td>
+              <td>${keluarCell}</td>
+              <td style="text-align: center;">
+                <button type="button" class="btn-delete-row" title="Hapus baris" onclick="deleteVisitor('${v.id}')">✕</button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Filter & Pencarian
+    searchInput.addEventListener('input', renderTable);
+    statusFilter.addEventListener('change', renderTable);
+
+    // Export ke CSV
+    exportCsvBtn.addEventListener('click', function () {
+      if (visitors.length === 0) {
+        alert('Tidak ada data untuk di-export.');
+        return;
+      }
+
+      const headers = ['No', 'Tanggal', 'Yang Dikunjungi', 'Nama Pengunjung', 'Jumlah Pengunjung', 'Waktu Masuk', 'Waktu Keluar', 'Status'];
+      const rows = visitors.map((v, i) => [
+        i + 1,
+        v.tanggal,
+        `"${v.yangDikunjungi.replace(/"/g, '""')}"`,
+        `"${v.namaPengunjung.replace(/"/g, '""')}"`,
+        v.jumlah,
+        v.waktuMasuk,
+        v.waktuKeluar || '-',
+        v.waktuKeluar ? 'Sudah Keluar' : 'Masih di Dalam'
+      ]);
+
+      const csvContent = '﻿' + [headers.join(','), ...rows.map(r => r.join(','))].join('
+');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `log-pengunjung-${getTodayISO()}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Hapus Semua Data
+    clearAllBtn.addEventListener('click', function () {
+      if (visitors.length === 0) return;
+      if (confirm('Yakin ingin menghapus seluruh riwayat pengunjung? Pastikan Anda sudah melakukan Export CSV jika diperlukan.')) {
+        visitors = [];
+        saveData();
+      }
+    });
+
+    // Inisialisasi awal
+    renderTable();
+    updateStats();
+  </script>
+</body>
+</html>
