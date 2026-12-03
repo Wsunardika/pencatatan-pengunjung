@@ -97,6 +97,16 @@
       font-weight: 700;
       margin-top: 4px;
       color: var(--text);
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .stat-unit {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--muted);
     }
 
     .stat-value.highlight {
@@ -363,7 +373,7 @@
     <div class="stats-grid">
       <div class="stat-card">
         <div class="stat-label">Masih di Dalam</div>
-        <div class="stat-value highlight" id="statActive">0 <span style="font-size: 0.9rem; font-weight: 500; color: var(--muted);">(0 orang)</span></div>
+        <div class="stat-value highlight" id="statActive">0 <span class="stat-unit">(0 orang)</span></div>
       </div>
       <div class="stat-card">
         <div class="stat-label">Total Kunjungan Hari Ini</div>
@@ -371,7 +381,7 @@
       </div>
       <div class="stat-card">
         <div class="stat-label">Total Pengunjung Hari Ini</div>
-        <div class="stat-value" id="statTodayPeople">0 <span style="font-size: 0.9rem; font-weight: 500; color: var(--muted);">orang</span></div>
+        <div class="stat-value" id="statTodayPeople">0 <span class="stat-unit">orang</span></div>
       </div>
     </div>
 
@@ -548,10 +558,11 @@
       const todayPeople = todayList.reduce((sum, v) => sum + Number(v.jumlah), 0);
 
       document.getElementById('statActive').innerHTML =
-        `${activeList.length} <span style="font-size: 0.9rem; font-weight: 500; color: var(--muted);">(${activePeople} orang)</span>`;
-      document.getElementById('statTodayVisits').textContent = todayList.length;
+        `${activeList.length} <span class="stat-unit">(${activePeople} orang)</span>`;
+      document.getElementById('statTodayVisits').innerHTML =
+        `${todayList.length} <span class="stat-unit">kunjungan</span>`;
       document.getElementById('statTodayPeople').innerHTML =
-        `${todayPeople} <span style="font-size: 0.9rem; font-weight: 500; color: var(--muted);">orang</span>`;
+        `${todayPeople} <span class="stat-unit">orang</span>`;
     }
 
     // Render Tabel (Pengunjung aktif selalu di paling atas)
