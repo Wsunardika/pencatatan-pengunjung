@@ -356,6 +356,43 @@
       .search-input {
         max-width: 100%;
       }
+      /* Statistik tetap 3 kartu sejajar ke samping di HP */
+      .stats-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .stat-card {
+        padding: 10px 8px;
+        display: flex;
+        flex-direction: column;
+      }
+      .stat-label {
+        font-size: 0.62rem;
+        letter-spacing: 0.02em;
+        line-height: 1.35;
+      }
+      .stat-value {
+        font-size: 1.25rem;
+        gap: 4px;
+        flex-wrap: nowrap;
+        margin-top: auto;
+        padding-top: 4px;
+      }
+      .stat-unit {
+        font-size: 0.68rem;
+      }
+    }
+
+    @media (max-width: 380px) {
+      .stat-card {
+        padding: 10px 6px;
+      }
+      .stat-value {
+        font-size: 1.1rem;
+      }
+      .stat-unit {
+        font-size: 0.62rem;
+      }
     }
   </style>
 </head>
