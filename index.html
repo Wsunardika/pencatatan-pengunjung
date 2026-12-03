@@ -8,6 +8,7 @@
     :root {
       --primary: #2563eb;
       --primary-hover: #1d4ed8;
+      --indigo: #4f46e5;
       --success: #16a34a;
       --success-hover: #15803d;
       --warning: #ea580c;
@@ -30,6 +31,7 @@
     }
 
     body {
+      background: linear-gradient(180deg, #dbe7fb 0%, var(--bg) 320px);
       background-color: var(--bg);
       color: var(--text);
       padding: clamp(10px, 4vw, 20px);
@@ -53,8 +55,12 @@
 
     header h1 {
       font-size: clamp(1.3rem, 6vw, 1.5rem);
-      font-weight: 700;
-      color: var(--text);
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      background: linear-gradient(90deg, var(--primary), var(--indigo));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
     }
 
     .clock-box {
@@ -80,12 +86,35 @@
     .stat-card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 16px;
       padding: clamp(10px, 3.5vw, 18px) clamp(10px, 4vw, 18px);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
       display: flex;
       flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
+
+    .stat-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.10);
+    }
+
+    .stat-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: var(--accent, var(--primary));
+    }
+
+    .accent-primary { --accent: var(--primary); }
+    .accent-indigo { --accent: var(--indigo); }
+    .accent-warning { --accent: var(--warning); }
+    .accent-success { --accent: var(--success); }
 
     .stat-label {
       font-size: clamp(0.65rem, 2.6vw, 0.8rem);
@@ -122,21 +151,41 @@
       color: var(--success);
     }
 
+    .stat-value.primary {
+      color: var(--primary);
+    }
+
+    .stat-value.indigo {
+      color: var(--indigo);
+    }
+
     /* Form Input Masuk */
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 16px;
       padding: clamp(14px, 4vw, 20px);
       margin-bottom: 20px;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
     }
 
     .card-title {
-      font-size: 1rem;
-      font-weight: 700;
-      margin-bottom: 14px;
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-align: center;
+      margin-bottom: 16px;
       color: var(--text);
+    }
+
+    .card-title::after {
+      content: "";
+      display: block;
+      width: 56px;
+      height: 3px;
+      margin: 8px auto 0;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--primary), var(--indigo));
     }
 
     .form-grid {
@@ -161,7 +210,7 @@
     input, select {
       padding: 10px 12px;
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 12px;
       font-size: 0.95rem;
       outline: none;
       transition: border-color 0.15s;
@@ -170,13 +219,13 @@
 
     input:focus, select:focus {
       border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14);
     }
 
     button {
       cursor: pointer;
       border: none;
-      border-radius: 8px;
+      border-radius: 12px;
       font-weight: 600;
       font-size: 0.95rem;
       padding: 10px 18px;
@@ -192,14 +241,15 @@
     }
 
     .btn-masuk {
-      background-color: var(--primary);
+      background: linear-gradient(135deg, var(--primary), #1e40af);
       color: #fff;
-      height: 42px;
+      height: 44px;
       padding: 0 22px;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
     }
 
     .btn-masuk:hover {
-      background-color: var(--primary-hover);
+      background: linear-gradient(135deg, var(--primary-hover), #1e3a8a);
     }
 
     .btn-keluar {
@@ -381,19 +431,19 @@
 
     <!-- Statistik Singkat -->
     <div class="stats-grid">
-      <div class="stat-card">
+      <div class="stat-card accent-primary">
         <div class="stat-label">Total Kunjungan</div>
-        <div class="stat-value" id="statTodayVisits">0 <span class="stat-unit">kunjungan</span></div>
+        <div class="stat-value primary" id="statTodayVisits">0 <span class="stat-unit">kunjungan</span></div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card accent-indigo">
         <div class="stat-label">Total Pengunjung</div>
-        <div class="stat-value" id="statTodayPeople">0 <span class="stat-unit">orang</span></div>
+        <div class="stat-value indigo" id="statTodayPeople">0 <span class="stat-unit">orang</span></div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card accent-warning">
         <div class="stat-label">Masih di Dalam</div>
         <div class="stat-value highlight" id="statActive">0 <span class="stat-unit">(0 orang)</span></div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card accent-success">
         <div class="stat-label">Keluar</div>
         <div class="stat-value success" id="statKeluar">0 <span class="stat-unit">(0 orang)</span></div>
       </div>
@@ -404,7 +454,7 @@
       <div class="card-title">KARTU KUNJUNGAN</div>
       <form id="visitorForm" class="form-grid">
         <div class="form-group">
-          <label for="yangDikunjungi">Yang Dikunjungi</label>
+          <label for="yangDikunjungi">Tujuan</label>
           <input type="text" id="yangDikunjungi" placeholder="Nama staf / bagian / tujuan..." required autocomplete="off" />
         </div>
         <div class="form-group">
@@ -423,7 +473,7 @@
     <div class="card">
       <div class="table-toolbar">
         <div class="filter-group">
-          <input type="text" id="searchInput" class="search-input" placeholder="Cari nama pengunjung atau yang dikunjungi..." />
+          <input type="text" id="searchInput" class="search-input" placeholder="Cari nama pengunjung atau tujuan..." />
           <select id="statusFilter">
             <option value="ALL">Semua Status</option>
             <option value="IN">Masih di Dalam</option>
@@ -442,7 +492,7 @@
             <tr>
               <th style="width: 50px;">No</th>
               <th>Tanggal</th>
-              <th>Yang Dikunjungi</th>
+              <th>Tujuan</th>
               <th>Nama Pengunjung</th>
               <th style="text-align: center;">Jumlah</th>
               <th>Waktu Masuk</th>
@@ -660,7 +710,7 @@
         return;
       }
 
-      const headers = ['No', 'Tanggal', 'Yang Dikunjungi', 'Nama Pengunjung', 'Jumlah Pengunjung', 'Waktu Masuk', 'Waktu Keluar', 'Status'];
+      const headers = ['No', 'Tanggal', 'Tujuan', 'Nama Pengunjung', 'Jumlah Pengunjung', 'Waktu Masuk', 'Waktu Keluar', 'Status'];
       const rows = visitors.map((v, i) => [
         i + 1,
         v.tanggal,
