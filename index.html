@@ -44,10 +44,10 @@
     /* Header */
     header {
       display: flex;
-      justify-content: space-between;
+      flex-direction: column;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
+      text-align: center;
+      gap: 10px;
       margin-bottom: 20px;
     }
 
@@ -65,6 +65,7 @@
       font-size: clamp(0.8rem, 3.5vw, 0.9rem);
       font-weight: 600;
       color: var(--primary);
+      text-transform: uppercase;
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
     }
 
@@ -372,8 +373,8 @@
   <div class="container">
     <header>
       <div>
-        <h1>Pencatatan Pengunjung</h1>
-        <p style="font-size: 0.88rem; color: var(--muted);">Sistem log keluar-masuk pengunjung cepat</p>
+        <h1>PENCATATAN PENGUNJUNG</h1>
+        <p style="font-size: 0.88rem; color: var(--muted);">SISTEM LOG KELUAR-MASUK PENGUNJUNG CEPAT</p>
       </div>
       <div class="clock-box" id="liveClock">Memuat waktu...</div>
     </header>
@@ -400,7 +401,7 @@
 
     <!-- Form Input Masuk -->
     <div class="card">
-      <div class="card-title">Input Pengunjung Masuk</div>
+      <div class="card-title">KARTU KUNJUNGAN</div>
       <form id="visitorForm" class="form-grid">
         <div class="form-group">
           <label for="yangDikunjungi">Yang Dikunjungi</label>
