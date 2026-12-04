@@ -404,6 +404,87 @@
       color: var(--muted);
     }
 
+    /* Layar Kunci (Password) */
+    .lock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(180deg, #dbe7fb 0%, #f1f5f9 100%);
+    }
+
+    .lock-screen.hidden {
+      display: none;
+    }
+
+    .lock-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: 0 12px 40px rgba(15, 23, 42, 0.12);
+      padding: clamp(24px, 6vw, 36px);
+      width: 100%;
+      max-width: 360px;
+      text-align: center;
+    }
+
+    .lock-icon {
+      width: 44px;
+      height: 44px;
+      color: var(--primary);
+      margin-bottom: 12px;
+    }
+
+    .lock-card h2 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      background: linear-gradient(90deg, var(--primary), var(--indigo));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .lock-card p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin: 8px 0 16px;
+    }
+
+    .lock-card input {
+      width: 100%;
+      text-align: center;
+      font-size: 1.1rem;
+      letter-spacing: 0.15em;
+    }
+
+    .lock-error {
+      color: var(--danger);
+      font-size: 0.85rem;
+      min-height: 1.2em;
+      margin: 8px 0;
+    }
+
+    .lock-btn {
+      width: 100%;
+      height: 44px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn-small {
+      font-size: 0.8rem;
+      padding: 6px 12px;
+    }
+
     /* Responsif Mobile */
     @media (max-width: 768px) {
       .form-grid {
@@ -420,6 +501,18 @@
   </style>
 </head>
 <body>
+    <!-- Layar Kunci (Password) -->
+    <div class="lock-screen" id="lockScreen">
+      <div class="lock-card">
+        <svg class="lock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        <h2>PENCATATAN PENGUNJUNG</h2>
+        <p>Masukkan password untuk membuka aplikasi</p>
+        <input type="password" id="lockPassword" placeholder="Password" autocomplete="off" />
+        <div class="lock-error" id="lockError"></div>
+        <button type="button" class="btn-masuk lock-btn" id="lockSubmit">BUKA APLIKASI</button>
+      </div>
+    </div>
+
   <div class="container">
     <header>
       <div>
@@ -427,6 +520,10 @@
         <p style="font-size: 0.88rem; color: var(--muted);">SISTEM LOG KELUAR-MASUK PENGUNJUNG CEPAT</p>
       </div>
       <div class="clock-box" id="liveClock">Memuat waktu...</div>
+      <div class="header-actions">
+        <button type="button" class="btn-secondary btn-small" id="btnChangePass">Ganti Password</button>
+        <button type="button" class="btn-secondary btn-small" id="btnLock">Kunci</button>
+      </div>
     </header>
 
     <!-- Statistik Singkat -->
@@ -511,6 +608,68 @@
   <script>
     const STORAGE_KEY = 'pencatatan_pengunjung_v1';
     let visitors = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+
+    // Kunci Password (disimpan sebagai hash SHA-256; password awal: 123456)
+    const PASS_KEY = 'pencatatan_pengunjung_pass';
+    const UNLOCK_KEY = 'pencatatan_pengunjung_unlocked';
+    const DEFAULT_PASS_HASH = '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92';
+
+    async function sha256Hex(text) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function getStoredHash() {
+      return localStorage.getItem(PASS_KEY) || DEFAULT_PASS_HASH;
+    }
+
+    function lockApp() {
+      sessionStorage.removeItem(UNLOCK_KEY);
+      document.getElementById('lockError').textContent = '';
+      document.getElementById('lockPassword').value = '';
+      document.getElementById('lockScreen').classList.remove('hidden');
+      setTimeout(() => document.getElementById('lockPassword').focus(), 100);
+    }
+
+    function unlockApp() {
+      sessionStorage.setItem(UNLOCK_KEY, '1');
+      document.getElementById('lockScreen').classList.add('hidden');
+    }
+
+    async function tryUnlock() {
+      const input = document.getElementById('lockPassword');
+      const hash = await sha256Hex(input.value);
+      if (hash === getStoredHash()) {
+        unlockApp();
+      } else {
+        document.getElementById('lockError').textContent = 'Password salah, coba lagi.';
+        input.value = '';
+        input.focus();
+      }
+    }
+
+    async function changePassword() {
+      const current = prompt('Masukkan password lama:');
+      if (current === null) return;
+      if ((await sha256Hex(current)) !== getStoredHash()) {
+        alert('Password lama salah.');
+        return;
+      }
+      const next = prompt('Masukkan password baru (minimal 4 karakter):');
+      if (next === null) return;
+      if (next.length < 4) {
+        alert('Password baru minimal 4 karakter.');
+        return;
+      }
+      const confirmPass = prompt('Ulangi password baru:');
+      if (confirmPass === null) return;
+      if (next !== confirmPass) {
+        alert('Password baru tidak sama.');
+        return;
+      }
+      localStorage.setItem(PASS_KEY, await sha256Hex(next));
+      alert('Password berhasil diganti.');
+    }
 
     const form = document.getElementById('visitorForm');
     const inputTujuan = document.getElementById('yangDikunjungi');
@@ -741,6 +900,19 @@
         saveData();
       }
     });
+
+    // Kunci: event + status awal (terbuka hanya selama tab ini masih dibuka)
+    document.getElementById('lockSubmit').addEventListener('click', tryUnlock);
+    document.getElementById('lockPassword').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') tryUnlock();
+    });
+    document.getElementById('btnLock').addEventListener('click', lockApp);
+    document.getElementById('btnChangePass').addEventListener('click', changePassword);
+    if (sessionStorage.getItem(UNLOCK_KEY) === '1') {
+      document.getElementById('lockScreen').classList.add('hidden');
+    } else {
+      setTimeout(() => document.getElementById('lockPassword').focus(), 100);
+    }
 
     // Inisialisasi awal
     renderTable();
