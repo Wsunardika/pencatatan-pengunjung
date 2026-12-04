@@ -582,6 +582,7 @@
           <button type="button" class="btn-danger-outline" id="clearAllBtn">Hapus Semua</button>
         </div>
       </div>
+      <div id="syncStatus" style="font-size:0.8rem;color:var(--muted);padding:0 4px 10px;">Menghubungkan ke Firebase&hellip;</div>
 
       <div class="table-wrapper">
         <table>
@@ -605,9 +606,38 @@
     </div>
   </div>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // Konfigurasi Firebase — project: pencatatan-pengunjung (Spark, gratis)
+    // apiKey ini adalah kunci klien Firebase (bukan rahasia); akses data
+    // tetap dibatasi oleh Firestore Rules (hanya user yang sudah sign-in,
+    // termasuk anonim, yang boleh baca/tulis).
+    const firebaseConfig = {
+      apiKey: "AIzaSyC-q5Axx1DNFqqyyPHpPuDwP_WHFqeNRmk",
+      authDomain: "pencatatan-pengunjung.firebaseapp.com",
+      projectId: "pencatatan-pengunjung",
+      storageBucket: "pencatatan-pengunjung.firebasestorage.app",
+      messagingSenderId: "193100703673",
+      appId: "1:193100703673:web:698ced4ac27f58d2a77868"
+    };
+
+    const firebaseApp = initializeApp(firebaseConfig);
+    const auth = getAuth(firebaseApp);
+    const db = getFirestore(firebaseApp);
+    const visitorsCol = collection(db, 'visitors');
+
     const STORAGE_KEY = 'pencatatan_pengunjung_v1';
-    let visitors = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    const MIGRATED_KEY = 'pencatatan_pengunjung_migrated_v1';
+    let visitors = [];
+    let firebaseReady = false;
+
+    const syncStatusEl = document.getElementById('syncStatus');
+    function setSyncStatus(text) {
+      if (syncStatusEl) syncStatusEl.textContent = text;
+    }
 
     // Kunci Password (disimpan sebagai hash SHA-256, bukan teks polos)
     const PASS_KEY = 'pencatatan_pengunjung_pass';
@@ -717,20 +747,23 @@
       return `${h}:${m}:${s}`;
     }
 
-    function saveData() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(visitors));
+    function renderAll() {
       renderTable();
       updateStats();
     }
 
-    // Event Submit Form Masuk
-    form.addEventListener('submit', function (e) {
+    // Event Submit Form Masuk — simpan ke Firebase
+    form.addEventListener('submit', async function (e) {
       e.preventDefault();
       const tujuan = inputTujuan.value.trim();
       const nama = inputNama.value.trim();
       const jumlah = parseInt(inputJumlah.value, 10) || 1;
 
       if (!tujuan || !nama) return;
+      if (!firebaseReady) {
+        alert('Belum terhubung ke Firebase — coba lagi sebentar lagi.');
+        return;
+      }
 
       const now = new Date();
       const newEntry = {
@@ -744,8 +777,13 @@
         createdAt: now.getTime()
       };
 
-      visitors.unshift(newEntry);
-      saveData();
+      try {
+        await setDoc(doc(db, 'visitors', newEntry.id), newEntry);
+      } catch (err) {
+        console.error('Gagal menyimpan ke Firebase:', err);
+        alert('Gagal menyimpan — periksa koneksi internet lalu coba lagi.');
+        return;
+      }
 
       // Reset form dan fokus kembali ke kolom pertama
       inputTujuan.value = '';
@@ -754,20 +792,33 @@
       inputTujuan.focus();
     });
 
-    // Fungsi Klik Tombol Keluar
-    window.checkOutVisitor = function (id) {
-      const index = visitors.findIndex(v => v.id === id);
-      if (index !== -1 && !visitors[index].waktuKeluar) {
-        visitors[index].waktuKeluar = formatTime(new Date());
-        saveData();
+    // Fungsi Klik Tombol Keluar — update di Firebase
+    window.checkOutVisitor = async function (id) {
+      if (!firebaseReady) {
+        alert('Belum terhubung ke Firebase — coba lagi sebentar lagi.');
+        return;
+      }
+      try {
+        await updateDoc(doc(db, 'visitors', id), { waktuKeluar: formatTime(new Date()) });
+      } catch (err) {
+        console.error('Gagal mencatat keluar:', err);
+        alert('Gagal mencatat keluar — periksa koneksi internet lalu coba lagi.');
       }
     };
 
-    // Fungsi Hapus Satu Baris
-    window.deleteVisitor = function (id) {
+    // Fungsi Hapus Satu Baris — hapus di Firebase
+    window.deleteVisitor = async function (id) {
       if (confirm('Hapus data kunjungan ini?')) {
-        visitors = visitors.filter(v => v.id !== id);
-        saveData();
+        if (!firebaseReady) {
+          alert('Belum terhubung ke Firebase — coba lagi sebentar lagi.');
+          return;
+        }
+        try {
+          await deleteDoc(doc(db, 'visitors', id));
+        } catch (err) {
+          console.error('Gagal menghapus:', err);
+          alert('Gagal menghapus — periksa koneksi internet lalu coba lagi.');
+        }
       }
     };
 
@@ -892,12 +943,22 @@
       URL.revokeObjectURL(url);
     });
 
-    // Hapus Semua Data
-    clearAllBtn.addEventListener('click', function () {
+    // Hapus Semua Data — hapus di Firebase
+    clearAllBtn.addEventListener('click', async function () {
       if (visitors.length === 0) return;
       if (confirm('Yakin ingin menghapus seluruh riwayat pengunjung? Pastikan Anda sudah melakukan Export CSV jika diperlukan.')) {
-        visitors = [];
-        saveData();
+        if (!firebaseReady) {
+          alert('Belum terhubung ke Firebase — coba lagi sebentar lagi.');
+          return;
+        }
+        try {
+          const batch = writeBatch(db);
+          visitors.forEach(v => batch.delete(doc(db, 'visitors', v.id)));
+          await batch.commit();
+        } catch (err) {
+          console.error('Gagal menghapus semua:', err);
+          alert('Gagal menghapus — periksa koneksi internet lalu coba lagi.');
+        }
       }
     });
 
@@ -914,9 +975,64 @@
       setTimeout(() => document.getElementById('lockPassword').focus(), 100);
     }
 
+    // Migrasi sekali: pindahkan data lama dari localStorage ke Firebase.
+    // Doc ID memakai id lama yang sama, jadi migrasi yang terulang tidak
+    // akan menduplikasi data (setDoc dengan merge menimpa dokumen yang sama).
+    async function migrateLocalData() {
+      try {
+        if (localStorage.getItem(MIGRATED_KEY) === '1') return;
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const old = JSON.parse(raw);
+        if (!Array.isArray(old) || old.length === 0) return;
+        for (const v of old) {
+          if (!v || !v.id) continue;
+          await setDoc(doc(db, 'visitors', String(v.id)), {
+            id: String(v.id),
+            tanggal: v.tanggal || getTodayISO(),
+            yangDikunjungi: v.yangDikunjungi || '',
+            namaPengunjung: v.namaPengunjung || '',
+            jumlah: Number(v.jumlah) || 1,
+            waktuMasuk: v.waktuMasuk || '',
+            waktuKeluar: v.waktuKeluar || null,
+            createdAt: Number(v.createdAt) || Date.now()
+          }, { merge: true });
+        }
+        localStorage.setItem(MIGRATED_KEY, '1');
+        console.log('Migrasi data lama selesai:', old.length, 'kunjungan.');
+      } catch (err) {
+        console.warn('Migrasi data lama gagal:', err);
+      }
+    }
+
     // Inisialisasi awal
     renderTable();
     updateStats();
+
+    // Hubungkan ke Firebase: login anonim, lalu dengarkan perubahan data
+    // secara real-time — semua HP yang membuka aplikasi melihat data yang sama.
+    setSyncStatus('Menghubungkan ke Firebase…');
+    try {
+      await signInAnonymously(auth);
+      const q = query(visitorsCol, orderBy('createdAt', 'desc'));
+      let firstSnapshot = true;
+      onSnapshot(q, (snap) => {
+        visitors = snap.docs.map(d => d.data());
+        firebaseReady = true;
+        setSyncStatus('Tersinkron • data tersimpan di Firebase');
+        renderAll();
+        if (firstSnapshot) {
+          firstSnapshot = false;
+          migrateLocalData();
+        }
+      }, (err) => {
+        console.error('Gagal mendengarkan data Firebase:', err);
+        setSyncStatus('Gagal terhubung ke Firebase — periksa koneksi internet.');
+      });
+    } catch (err) {
+      console.error('Gagal login anonim Firebase:', err);
+      setSyncStatus('Gagal terhubung ke Firebase — periksa koneksi internet.');
+    }
   </script>
 </body>
 </html>
