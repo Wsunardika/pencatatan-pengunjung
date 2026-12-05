@@ -936,10 +936,11 @@
           return true;
         })
         .sort((a, b) => {
-          // Prioritaskan yang belum keluar (waktuKeluar === null) di urutan teratas
+          // Prioritaskan yang belum keluar (waktuKeluar === null) di urutan teratas,
+          // di dalamnya urut dari yang PERTAMA masuk (bukan yang terbaru masuk).
           if (a.waktuKeluar === null && b.waktuKeluar !== null) return -1;
           if (a.waktuKeluar !== null && b.waktuKeluar === null) return 1;
-          return b.createdAt - a.createdAt;
+          return a.createdAt - b.createdAt;
         });
 
       if (filtered.length === 0) {
@@ -1131,7 +1132,7 @@
         doc.setTextColor(15, 23, 42);
       }
 
-      const sorted = [...visitors].sort((a, b) => b.createdAt - a.createdAt);
+      const sorted = [...visitors].sort((a, b) => a.createdAt - b.createdAt);
       drawHeader(y);
       y += rowH;
       sorted.forEach((v, i) => {
@@ -1226,7 +1227,7 @@
     setSyncStatus('Menghubungkan ke Firebase…');
     try {
       await signInAnonymously(auth);
-      const q = query(visitorsCol, orderBy('createdAt', 'desc'));
+      const q = query(visitorsCol, orderBy('createdAt', 'asc'));
       let firstSnapshot = true;
       onSnapshot(q, (snap) => {
         visitors = snap.docs.map(d => d.data());
