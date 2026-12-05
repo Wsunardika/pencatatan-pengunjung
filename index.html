@@ -670,6 +670,7 @@
         <div class="action-group">
           <button type="button" class="btn-secondary" id="exportCsvBtn">Export CSV / Excel</button>
           <button type="button" class="btn-secondary" id="exportPdfBtn">Laporan PDF</button>
+          <button type="button" class="btn-secondary" id="exportWaBtn">Laporan WA</button>
           <button type="button" class="btn-danger-outline" id="clearAllBtn">Hapus Semua</button>
         </div>
       </div>
@@ -857,6 +858,7 @@
     const statusFilter = document.getElementById('statusFilter');
     const exportCsvBtn = document.getElementById('exportCsvBtn');
     const exportPdfBtn = document.getElementById('exportPdfBtn');
+    const exportWaBtn = document.getElementById('exportWaBtn');
     const clearAllBtn = document.getElementById('clearAllBtn');
 
     // Update Jam Real-time di Header
@@ -1278,6 +1280,55 @@
       doc.setTextColor(15, 23, 42);
 
       doc.save(`laporan-pengunjung-${today}.pdf`);
+    });
+
+    // Laporan WA — buka WhatsApp dengan teks laporan sudah terisi (ringkasan
+    // hari ini + daftar pengunjung yang masih di dalam beserta tujuannya).
+    // Hanya MEMBACA data; tidak mengubah data. Penerima dipilih di WhatsApp.
+    exportWaBtn.addEventListener('click', function () {
+      if (visitors.length === 0) {
+        alert('Tidak ada data untuk dibuat laporan.');
+        return;
+      }
+
+      const today = getTodayISO();
+      const now = new Date();
+      const tanggalLaporan = now.toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+
+      const todayList = visitors.filter(v => v.tanggal === today);
+      const todayPeople = todayList.reduce((s, v) => s + Number(v.jumlah), 0);
+      const keluarToday = todayList.filter(v => v.waktuKeluar).length;
+      const keluarPeopleToday = todayList.reduce((s, v) => s + keluarCount(v), 0);
+
+      // Yang masih di dalam (semua tanggal, sesuai kartu statistik), urut
+      // dari yang pertama masuk.
+      const activeList = visitors.filter(v => !v.waktuKeluar)
+        .sort((a, b) => a.createdAt - b.createdAt);
+      const activePeople = activeList.reduce((s, v) => s + remainingCount(v), 0);
+
+      const lines = [];
+      lines.push('*LAPORAN PENGUNJUNG*');
+      lines.push(tanggalLaporan);
+      lines.push('');
+      lines.push(`• Total Kunjungan: ${todayList.length}`);
+      lines.push(`• Total Pengunjung: ${todayPeople} orang`);
+      lines.push(`• Masih di Dalam: ${activeList.length} kunjungan (${activePeople} orang)`);
+      lines.push(`• Keluar: ${keluarToday} kunjungan (${keluarPeopleToday} orang)`);
+      lines.push('');
+      lines.push('*Masih di Dalam:*');
+      if (activeList.length === 0) {
+        lines.push('Tidak ada pengunjung di dalam.');
+      } else {
+        activeList.forEach((v, i) => {
+          const sisa = remainingCount(v);
+          const orang = sisa === Number(v.jumlah) ? `${v.jumlah} orang` : `${sisa} dari ${v.jumlah} orang`;
+          const tglSingkat = v.tanggal.split('-').slice(1).reverse().join('/');
+          lines.push(`${i + 1}. ${v.namaPengunjung} — ${v.yangDikunjungi} — ${tglSingkat} ${v.waktuMasuk} (${orang})`);
+        });
+      }
+
+      const url = 'https://wa.me/?text=' + encodeURIComponent(lines.join('\n'));
+      window.open(url, '_blank');
     });
 
     // Hapus Semua Data — hapus di Firebase
