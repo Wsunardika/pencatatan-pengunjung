@@ -403,6 +403,19 @@
       background: #fef2f2;
     }
 
+    .btn-edit-row {
+      background: transparent;
+      color: var(--primary);
+      padding: 4px 8px;
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+
+    .btn-edit-row:hover {
+      color: var(--primary-hover);
+      background: #eff6ff;
+    }
+
     /* Toolbar Tabel */
     .table-toolbar {
       display: flex;
@@ -739,7 +752,7 @@
               <th style="text-align: center;">Jumlah</th>
               <th>Waktu Masuk</th>
               <th>Waktu Keluar</th>
-              <th style="width: 60px; text-align: center;">Hapus</th>
+              <th style="width: 110px; text-align: center;">Aksi</th>
             </tr>
           </thead>
           <tbody id="visitorTableBody">
@@ -1061,13 +1074,64 @@
       }
     };
 
-    // Fungsi Hapus Satu Baris — hapus di Firebase
-    window.deleteVisitor = async function (id) {
-      if (confirm('Hapus data kunjungan ini?')) {
-        if (!firebaseReady) {
-          alert('Belum terhubung ke Firebase — coba lagi sebentar lagi.');
-          return;
+    // Fungsi Edit Satu Baris — ubah Tujuan, Nama, dan Jumlah.
+    // HANYA ADMIN yang bisa mengedit (diminta password admin dulu).
+    window.editVisitor = async function (id) {
+      if (!firebaseReady) {
+        alert('Belum terhubung ke Firebase — coba lagi sebentar lagi.');
+        return;
+      }
+      if (!(await requireAdmin())) return;
+      const v = visitors.find(x => x.id === id);
+      if (!v) return;
+
+      const tujuan = prompt('Tujuan:', v.yangDikunjungi);
+      if (tujuan === null) return;
+      const nama = prompt('Nama Pengunjung:', v.namaPengunjung);
+      if (nama === null) return;
+      const jumlahStr = prompt('Jumlah Pengunjung:', String(v.jumlah));
+      if (jumlahStr === null) return;
+
+      const tujuanBaru = tujuan.trim();
+      const namaBaru = nama.trim();
+      const jumlahBaru = parseInt(jumlahStr, 10);
+      if (!tujuanBaru || !namaBaru) {
+        alert('Tujuan dan Nama tidak boleh kosong.');
+        return;
+      }
+      if (!jumlahBaru || jumlahBaru < 1 || jumlahBaru > 999) {
+        alert('Jumlah harus angka 1 sampai 999.');
+        return;
+      }
+      const sudahKeluar = keluarCount(v);
+      if (jumlahBaru < sudahKeluar) {
+        alert(`Jumlah tidak boleh kurang dari ${sudahKeluar} — sudah ada ${sudahKeluar} orang yang keluar.`);
+        return;
+      }
+
+      try {
+        const patch = { yangDikunjungi: tujuanBaru, namaPengunjung: namaBaru, jumlah: jumlahBaru };
+        // Kalau jumlah baru sama dengan yang sudah keluar, berarti semua
+        // sudah keluar — tandai waktu keluarnya sekalian.
+        if (!v.waktuKeluar && jumlahBaru === sudahKeluar) {
+          patch.waktuKeluar = formatTime(new Date());
+          patch.jumlahKeluar = jumlahBaru;
         }
+        await updateDoc(doc(db, 'visitors', id), patch);
+      } catch (err) {
+        console.error('Gagal menyimpan perubahan:', err);
+        alert('Gagal menyimpan perubahan — periksa koneksi internet lalu coba lagi.');
+      }
+    };
+
+    // Fungsi Hapus Satu Baris — hapus di Firebase. HANYA ADMIN.
+    window.deleteVisitor = async function (id) {
+      if (!firebaseReady) {
+        alert('Belum terhubung ke Firebase — coba lagi sebentar lagi.');
+        return;
+      }
+      if (!(await requireAdmin())) return;
+      if (confirm('Hapus data kunjungan ini?')) {
         try {
           await deleteDoc(doc(db, 'visitors', id));
         } catch (err) {
@@ -1158,7 +1222,8 @@
               <td style="text-align: center;">${jumlahCell}</td>
               <td><span class="badge-time in">${v.waktuMasuk}</span></td>
               <td>${keluarCell}</td>
-              <td style="text-align: center;">
+              <td style="text-align: center; white-space: nowrap;">
+                <button type="button" class="btn-edit-row" title="Edit data" onclick="editVisitor('${v.id}')">✎ Edit</button>
                 <button type="button" class="btn-delete-row" title="Hapus baris" onclick="deleteVisitor('${v.id}')">✕</button>
               </td>
             </tr>
@@ -1387,9 +1452,10 @@
       window.open(url, '_blank');
     });
 
-    // Hapus Semua Data — hapus di Firebase
+    // Hapus Semua Data — hapus di Firebase. HANYA ADMIN.
     clearAllBtn.addEventListener('click', async function () {
       if (visitors.length === 0) return;
+      if (!(await requireAdmin())) return;
       if (confirm('Yakin ingin menghapus seluruh riwayat pengunjung? Pastikan Anda sudah melakukan Export CSV jika diperlukan.')) {
         if (!firebaseReady) {
           alert('Belum terhubung ke Firebase — coba lagi sebentar lagi.');
