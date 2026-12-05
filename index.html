@@ -513,6 +513,44 @@
       display: none;
     }
 
+    /* Foto pengunjung — pratinjau di form dan thumbnail di tabel */
+    .foto-preview {
+      display: none;
+      width: 72px;
+      height: 72px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      margin-top: 8px;
+    }
+
+    .foto-preview.show {
+      display: block;
+    }
+
+    #fotoClearBtn {
+      display: none;
+      background: none;
+      border: none;
+      color: var(--danger);
+      font-size: 0.82rem;
+      padding: 4px 0 0;
+      cursor: pointer;
+    }
+
+    #fotoClearBtn.show {
+      display: inline-block;
+    }
+
+    .foto-thumb {
+      width: 56px;
+      height: 56px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      display: block;
+    }
+
     .log-modal-actions {
       display: flex;
       gap: 8px;
@@ -865,6 +903,12 @@
           <label for="jumlahPengunjung">Jumlah Pengunjung</label>
           <input type="number" id="jumlahPengunjung" value="1" min="1" max="999" required />
         </div>
+        <div class="form-group">
+          <label for="fotoInput">Foto Pengunjung (opsional)</label>
+          <input type="file" id="fotoInput" accept="image/*" />
+          <img id="fotoPreview" class="foto-preview" alt="Pratinjau foto" />
+          <button type="button" id="fotoClearBtn">Hapus foto</button>
+        </div>
         <button type="submit" class="btn-masuk">+ MASUK</button>
       </form>
     </div>
@@ -898,6 +942,7 @@
               <th>Tanggal</th>
               <th>Tujuan</th>
               <th>Nama Pengunjung</th>
+              <th style="width: 70px;">Foto</th>
               <th style="text-align: center;">Jumlah</th>
               <th>Waktu Masuk</th>
               <th>Waktu Keluar</th>
@@ -945,7 +990,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, addDoc, getDocs, onSnapshot, query, orderBy, where, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, addDoc, getDocs, onSnapshot, query, orderBy, where, writeBatch, serverTimestamp, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     // Konfigurasi Firebase — project: pencatatan-pengunjung (Spark, gratis)
     // apiKey ini adalah kunci klien Firebase (bukan rahasia); akses data
@@ -1072,6 +1117,41 @@
       }
     }
 
+    // Hapus otomatis data lebih dari 7 hari (berjalan sekali per hari saat
+    // aplikasi dibuka): entri Log Akses dihapus seluruhnya, sedangkan pada
+    // kunjungan hanya FOTO-nya yang dihapus — catatan kunjungannya tetap
+    // tersimpan. Foto yang dihapus tidak bisa dikembalikan.
+    const CLEANUP_KEY = 'pencatatan_pengunjung_cleanup';
+    async function bersihkanDataLama() {
+      if (sessionStorage.getItem(CLEANUP_KEY) === getTodayISO()) return;
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - 7);
+      const cutoffISO = cutoff.toISOString().slice(0, 10);
+      try {
+        // 1) Log akses lebih dari 7 hari: hapus dokumennya.
+        const logSnap = await getDocs(query(accessCol, where('tanggal', '<', cutoffISO)));
+        for (let i = 0; i < logSnap.docs.length; i += 400) {
+          const batch = writeBatch(db);
+          logSnap.docs.slice(i, i + 400).forEach(d => batch.delete(d.ref));
+          await batch.commit();
+        }
+        // 2) Foto kunjungan lebih dari 7 hari: hapus hanya field fotonya.
+        const visSnap = await getDocs(query(visitorsCol, where('tanggal', '<', cutoffISO)));
+        const denganFoto = visSnap.docs.filter(d => d.data().foto);
+        for (let i = 0; i < denganFoto.length; i += 400) {
+          const batch = writeBatch(db);
+          denganFoto.slice(i, i + 400).forEach(d => batch.update(d.ref, { foto: deleteField() }));
+          await batch.commit();
+        }
+        if (logSnap.docs.length > 0 || denganFoto.length > 0) {
+          console.log('Bersihkan data lama:', logSnap.docs.length, 'log akses,', denganFoto.length, 'foto.');
+        }
+      } catch (e) {
+        console.warn('Gagal membersihkan data lama:', e);
+      }
+      sessionStorage.setItem(CLEANUP_KEY, getTodayISO());
+    }
+
     async function changePassword() {
       const current = prompt('Masukkan password lama:');
       if (current === null) return;
@@ -1139,6 +1219,9 @@
     const inputTujuan = document.getElementById('yangDikunjungi');
     const inputNama = document.getElementById('namaPengunjung');
     const inputJumlah = document.getElementById('jumlahPengunjung');
+    const fotoInput = document.getElementById('fotoInput');
+    const fotoPreview = document.getElementById('fotoPreview');
+    const fotoClearBtn = document.getElementById('fotoClearBtn');
     const tableBody = document.getElementById('visitorTableBody');
     const searchInput = document.getElementById('searchInput');
     const statusFilter = document.getElementById('statusFilter');
@@ -1200,6 +1283,54 @@
     }
 
     // Event Submit Form Masuk — simpan ke Firebase
+    // Kompres foto jadi JPEG kecil (sisi terpanjang maks 800px, kualitas 0.7)
+    // supaya muat di dalam dokumen Firestore (batas 1 MB per dokumen).
+    function compressPhoto(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = function () {
+          URL.revokeObjectURL(url);
+          const maxSide = 800;
+          let w = img.width, h = img.height;
+          if (w > maxSide || h > maxSide) {
+            const scale = maxSide / Math.max(w, h);
+            w = Math.round(w * scale);
+            h = Math.round(h * scale);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.7));
+        };
+        img.onerror = function () {
+          URL.revokeObjectURL(url);
+          reject(new Error('File bukan gambar yang bisa dibaca.'));
+        };
+        img.src = url;
+      });
+    }
+
+    // Pratinjau foto di form saat dipilih (kamera atau galeri).
+    fotoInput.addEventListener('change', function () {
+      const file = fotoInput.files && fotoInput.files[0];
+      if (!file) {
+        fotoPreview.classList.remove('show');
+        fotoClearBtn.classList.remove('show');
+        return;
+      }
+      fotoPreview.src = URL.createObjectURL(file);
+      fotoPreview.classList.add('show');
+      fotoClearBtn.classList.add('show');
+    });
+    fotoClearBtn.addEventListener('click', function () {
+      fotoInput.value = '';
+      fotoPreview.src = '';
+      fotoPreview.classList.remove('show');
+      fotoClearBtn.classList.remove('show');
+    });
+
     form.addEventListener('submit', async function (e) {
       e.preventDefault();
       const tujuan = inputTujuan.value.trim();
@@ -1226,6 +1357,19 @@
         createdAt: now.getTime()
       };
 
+      // Foto (opsional): dikompres dulu lalu disimpan sebagai teks base64 di
+      // dalam data kunjungan — tanpa layanan lain, tanpa kartu. Kalau gagal
+      // diproses, data tetap disimpan tanpa foto.
+      const file = fotoInput.files && fotoInput.files[0];
+      if (file) {
+        try {
+          newEntry.foto = await compressPhoto(file);
+        } catch (err) {
+          console.warn('Gagal memproses foto:', err);
+          alert('Foto gagal diproses — data tetap disimpan tanpa foto.');
+        }
+      }
+
       try {
         await setDoc(doc(db, 'visitors', newEntry.id), newEntry);
       } catch (err) {
@@ -1238,6 +1382,10 @@
       inputTujuan.value = '';
       inputNama.value = '';
       inputJumlah.value = '1';
+      fotoInput.value = '';
+      fotoPreview.src = '';
+      fotoPreview.classList.remove('show');
+      fotoClearBtn.classList.remove('show');
       inputTujuan.focus();
     });
 
@@ -1439,7 +1587,7 @@
       if (filtered.length === 0) {
         tableBody.innerHTML = `
           <tr>
-            <td colspan="8" class="empty-state">
+            <td colspan="9" class="empty-state">
               Belum ada data pengunjung yang ditampilkan.
             </td>
           </tr>
@@ -1470,6 +1618,7 @@
               <td>${formatDateDisplay(v.tanggal)}</td>
               <td><strong>${escapeHtml(v.yangDikunjungi)}</strong></td>
               <td>${escapeHtml(v.namaPengunjung)}</td>
+              <td>${v.foto ? `<a href="${v.foto}" target="_blank" rel="noopener"><img src="${v.foto}" class="foto-thumb" alt="Foto pengunjung" /></a>` : '—'}</td>
               <td style="text-align: center;">${jumlahCell}</td>
               <td><span class="badge-time in">${v.waktuMasuk}</span></td>
               <td>${keluarCell}</td>
@@ -1902,6 +2051,8 @@
       // dalam keadaan terbuka (sesi lama), tandai langsung sudah masuk.
       await catatAkses();
       if (sessionStorage.getItem(UNLOCK_KEY) === '1') tandaiMasuk();
+      // Bersihkan data lebih dari 7 hari (log akses + foto lama).
+      bersihkanDataLama();
       const q = query(visitorsCol, orderBy('createdAt', 'asc'));
       let firstSnapshot = true;
       onSnapshot(q, (snap) => {
