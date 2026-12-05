@@ -7,21 +7,21 @@
   <title>Pencatatan Pengunjung Masuk & Keluar</title>
   <style>
     :root {
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
-      --indigo: #4f46e5;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --indigo: #7c3aed;
       --success: #16a34a;
       --success-hover: #15803d;
       --warning: #ea580c;
       --warning-hover: #c2410c;
       --danger: #dc2626;
       --danger-hover: #b91c1c;
-      --bg: #f1f5f9;
+      --bg: #f6f7fb;
       --card: #ffffff;
       --text: #0f172a;
       --muted: #64748b;
-      --border: #e2e8f0;
-      --active-row: #fff7ed;
+      --border: #e8eaf2;
+      --active-row: #eef2ff;
     }
 
     * {
@@ -33,9 +33,9 @@
 
     body {
       background:
-        radial-gradient(640px 320px at 12% -5%, rgba(37, 99, 235, 0.16), transparent 60%),
-        radial-gradient(520px 280px at 92% -2%, rgba(124, 58, 237, 0.13), transparent 60%),
-        linear-gradient(180deg, #e4edfd 0%, var(--bg) 340px);
+        radial-gradient(720px 360px at 8% -10%, rgba(79, 70, 229, 0.14), transparent 60%),
+        radial-gradient(560px 300px at 95% 0%, rgba(124, 58, 237, 0.12), transparent 60%),
+        linear-gradient(180deg, #eef0fb 0%, var(--bg) 360px);
       background-color: var(--bg);
       color: var(--text);
       padding: clamp(10px, 4vw, 20px);
@@ -61,16 +61,18 @@
     header h1 {
       font-size: clamp(1.35rem, 6vw, 1.65rem);
       font-weight: 800;
-      letter-spacing: 0.03em;
-      background: linear-gradient(90deg, #1d4ed8, var(--primary) 35%, #7c3aed 70%, var(--indigo));
+      letter-spacing: 0.02em;
+      background: linear-gradient(90deg, #4338ca, var(--primary) 40%, #7c3aed 75%, var(--indigo));
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
     }
 
     .clock-box {
-      background: linear-gradient(180deg, #ffffff, #f1f5ff);
-      border: 1px solid #dbe4f5;
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
       padding: clamp(6px, 2vw, 8px) clamp(14px, 4vw, 20px);
       border-radius: 999px;
       font-size: clamp(0.8rem, 3.5vw, 0.9rem);
@@ -78,7 +80,7 @@
       color: var(--primary);
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.12);
+      box-shadow: 0 4px 14px rgba(79, 70, 229, 0.12);
     }
 
     /* Ringkasan Statistik */
@@ -91,11 +93,11 @@
     }
 
     .stat-card {
-      background: linear-gradient(165deg, #ffffff 55%, #f6f9ff 100%);
-      border: 1px solid #e6ebf5;
-      border-radius: 20px;
+      background: linear-gradient(165deg, #ffffff 55%, #fafaff 100%);
+      border: 1px solid rgba(226, 232, 240, 0.8);
+      border-radius: 24px;
       padding: clamp(12px, 3.5vw, 18px) clamp(12px, 4vw, 18px);
-      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.05);
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
       display: flex;
       flex-direction: column;
       position: relative;
@@ -105,7 +107,7 @@
 
     .stat-card:hover {
       transform: translateY(-3px);
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.11), 0 2px 6px rgba(15, 23, 42, 0.06);
+      box-shadow: 0 16px 34px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.05);
     }
 
     .stat-card::before {
@@ -129,14 +131,19 @@
       right: 12px;
       width: 40px;
       height: 40px;
-      border-radius: 12px;
+      border-radius: 14px;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #fff;
-      background: var(--accent, var(--primary));
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
+      color: var(--accent, var(--primary));
+      background: #eef2ff;
+      border: 1px solid rgba(79, 70, 229, 0.08);
     }
+
+    .accent-primary .stat-icon { background: #e0e7ff; color: #4338ca; }
+    .accent-indigo .stat-icon { background: #ede9fe; color: #6d28d9; }
+    .accent-warning .stat-icon { background: #ffedd5; color: #c2410c; }
+    .accent-success .stat-icon { background: #dcfce7; color: #15803d; }
 
     .stat-icon svg {
       width: 22px;
@@ -154,8 +161,9 @@
     }
 
     .stat-value {
-      font-size: clamp(1.3rem, 6vw, 1.75rem);
+      font-size: clamp(1.45rem, 6.5vw, 1.9rem);
       font-weight: 800;
+      letter-spacing: -0.02em;
       margin-top: auto;
       padding-top: 6px;
       color: var(--text);
@@ -190,11 +198,11 @@
     /* Form Input Masuk */
     .card {
       background: var(--card);
-      border: 1px solid #e6ebf5;
-      border-radius: 20px;
+      border: 1px solid #e8ebf3;
+      border-radius: 24px;
       padding: clamp(14px, 4vw, 20px);
       margin-bottom: 20px;
-      box-shadow: 0 8px 26px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.05);
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
       animation: fadeUp 0.45s ease 0.12s both;
     }
 
@@ -237,9 +245,9 @@
     }
 
     input, select {
-      padding: 10px 12px;
+      padding: 12px 14px;
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 16px;
       font-size: 0.95rem;
       outline: none;
       transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
@@ -249,17 +257,17 @@
     input:focus, select:focus {
       border-color: var(--primary);
       background: #fff;
-      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14);
+      box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.15);
     }
 
     button {
       cursor: pointer;
       border: none;
-      border-radius: 12px;
+      border-radius: 14px;
       font-weight: 600;
       font-size: 0.95rem;
       padding: 10px 18px;
-      transition: background-color 0.15s, transform 0.05s;
+      transition: background-color 0.15s, transform 0.08s, box-shadow 0.15s;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -267,19 +275,21 @@
     }
 
     button:active {
-      transform: scale(0.98);
+      transform: scale(0.97);
     }
 
     .btn-masuk {
-      background: linear-gradient(135deg, var(--primary), #1e40af);
+      background: linear-gradient(135deg, var(--primary), #6d28d9);
       color: #fff;
-      height: 44px;
-      padding: 0 22px;
-      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+      height: 48px;
+      padding: 0 24px;
+      border-radius: 999px;
+      box-shadow: 0 6px 18px rgba(79, 70, 229, 0.35);
     }
 
     .btn-masuk:hover {
-      background: linear-gradient(135deg, var(--primary-hover), #1e3a8a);
+      background: linear-gradient(135deg, var(--primary-hover), #5b21b6);
+      transform: translateY(-1px);
     }
 
     .btn-keluar {
@@ -287,6 +297,7 @@
       color: #fff;
       padding: 6px 14px;
       font-size: 0.85rem;
+      border-radius: 999px;
       box-shadow: 0 3px 10px rgba(234, 88, 12, 0.35);
     }
 
@@ -299,6 +310,7 @@
       color: #fff;
       padding: 6px 14px;
       font-size: 0.85rem;
+      border-radius: 999px;
       box-shadow: 0 3px 10px rgba(22, 163, 74, 0.35);
     }
 
@@ -311,6 +323,7 @@
       color: var(--muted);
       padding: 6px 10px;
       font-size: 0.82rem;
+      border-radius: 999px;
       box-shadow: none;
       border: 1px solid #e2e8f0;
     }
@@ -354,7 +367,7 @@
       color: #166534;
       font-weight: 700;
       padding: 4px 10px;
-      border-radius: 6px;
+      border-radius: 999px;
       font-size: 0.85rem;
     }
 
@@ -390,15 +403,20 @@
       justify-content: center;
       color: #fff;
       border-color: transparent;
+      border-radius: 999px;
       box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
     }
 
+    .action-group > button:hover {
+      transform: translateY(-1px);
+    }
+
     .btn-csv {
-      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
     }
 
     .btn-csv:hover {
-      background: linear-gradient(135deg, #1d4ed8, #4338ca);
+      background: linear-gradient(135deg, #4338ca, #6d28d9);
     }
 
     .btn-pdf {
@@ -678,8 +696,8 @@
     /* Tabel */
     .table-wrapper {
       overflow-x: auto;
-      border: 1px solid #e6ebf5;
-      border-radius: 14px;
+      border: 1px solid #e8ebf3;
+      border-radius: 18px;
     }
 
     table {
@@ -690,43 +708,43 @@
     }
 
     th {
-      background: linear-gradient(180deg, #f8fafc, #eef2f9);
+      background: #f8fafc;
       color: var(--muted);
       font-weight: 700;
-      font-size: 0.8rem;
+      font-size: 0.75rem;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
-      padding: 12px 14px;
+      letter-spacing: 0.08em;
+      padding: 12px 16px;
       border-bottom: 2px solid var(--border);
       white-space: nowrap;
     }
 
     td {
-      padding: 12px 14px;
+      padding: 14px 16px;
       border-bottom: 1px solid #eef2f7;
       vertical-align: middle;
     }
 
     tr.row-active {
-      background: linear-gradient(90deg, #fff7ed, #fffbeb);
+      background: linear-gradient(90deg, #eef2ff, #f5f3ff);
     }
 
     tr:hover {
-      background-color: #eff6ff;
+      background-color: #f8fafc;
     }
 
     tr.row-active:hover {
-      background-color: #ffedd5;
+      background-color: #e0e7ff;
     }
 
     .badge-time {
       display: inline-block;
-      background: #e2e8f0;
+      background: #f1f5f9;
       color: var(--text);
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-weight: 600;
       padding: 4px 10px;
-      border-radius: 8px;
+      border-radius: 999px;
       font-size: 0.88rem;
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
     }
