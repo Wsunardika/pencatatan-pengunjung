@@ -481,6 +481,38 @@
       font-size: 0.9rem;
     }
 
+    /* Gerbang admin di modal Log Akses — kolom password di dalam modal */
+    #logGate p {
+      margin-bottom: 10px;
+    }
+
+    #logGate input[type="password"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #f8fafc;
+      margin-bottom: 10px;
+    }
+
+    #logGate button {
+      width: 100%;
+      margin-bottom: 6px;
+    }
+
+    #logAdminError {
+      color: var(--danger);
+      font-size: 0.85rem;
+      min-height: 1.2em;
+    }
+
+    #logContent.hidden,
+    #logWaBtn.hidden,
+    #logGate.hidden {
+      display: none;
+    }
+
     .log-modal-actions {
       display: flex;
       gap: 8px;
@@ -880,18 +912,28 @@
     </div>
   </div>
 
-  <!-- Modal Log Akses — daftar IP yang membuka aplikasi hari ini -->
+  <!-- Modal Log Akses — daftar IP yang membuka aplikasi. HANYA ADMIN:
+       isi modal baru tampil setelah password admin dimasukkan di kolom
+       dalam modal ini (bukan popup bawaan browser). -->
   <div class="log-modal hidden" id="logModal">
     <div class="log-modal-card">
       <h2>LOG AKSES</h2>
       <p id="logModalSub">Siapa saja yang membuka aplikasi, beserta jam dan IP-nya.</p>
-      <div class="log-date-row">
-        <label for="logDateInput">Tanggal:</label>
-        <input type="date" id="logDateInput" />
+      <div id="logGate">
+        <p>Log akses hanya untuk admin. Masukkan password admin:</p>
+        <input type="password" id="logAdminPass" placeholder="Password admin" autocomplete="off" />
+        <button type="button" class="btn-secondary" id="logAdminBtn">Buka Log</button>
+        <div id="logAdminError"></div>
       </div>
-      <div class="log-list" id="logList"></div>
+      <div id="logContent" class="hidden">
+        <div class="log-date-row">
+          <label for="logDateInput">Tanggal:</label>
+          <input type="date" id="logDateInput" />
+        </div>
+        <div class="log-list" id="logList"></div>
+      </div>
       <div class="log-modal-actions">
-        <button type="button" class="btn-secondary btn-wa" id="logWaBtn">Kirim WA</button>
+        <button type="button" class="btn-secondary btn-wa hidden" id="logWaBtn">Kirim WA</button>
         <button type="button" class="btn-secondary" id="logCloseBtn">Tutup</button>
       </div>
     </div>
@@ -1057,21 +1099,16 @@
       return localStorage.getItem(ADMIN_PASS_KEY) || DEFAULT_ADMIN_PASS_HASH;
     }
 
-    function isAdmin() {
-      return sessionStorage.getItem(ADMIN_KEY) === '1';
-    }
-
-    // Minta password admin sekali per sesi; kalau benar, mode admin aktif
-    // sampai aplikasi dikunci atau tab ditutup.
+    // Minta password admin SETIAP kali aksi admin dipakai (SELESAI, Edit,
+    // Hapus, Hapus Semua) — tidak ada lagi mode admin sekali per sesi,
+    // supaya tombol admin benar-benar hanya bisa dipakai oleh admin.
     async function requireAdmin() {
-      if (isAdmin()) return true;
       const input = prompt('Masukkan password admin:');
       if (input === null) return false;
       if ((await sha256Hex(input)) === getAdminHash()) {
-        sessionStorage.setItem(ADMIN_KEY, '1');
         return true;
       }
-      alert('Password admin salah — hanya admin yang bisa menandai selesai.');
+      alert('Password admin salah — hanya admin yang bisa melakukan ini.');
       return false;
     }
 
@@ -1710,14 +1747,53 @@
       }
     }
 
+    // Log Akses HANYA ADMIN. Gerbangnya memakai kolom password di dalam
+    // modal (bukan popup bawaan browser), supaya tetap bisa dibuka dari
+    // browser apa pun. Password admin diminta SETIAP kali Log Akses dibuka.
+    const logGate = document.getElementById('logGate');
+    const logContent = document.getElementById('logContent');
+    const logWaBtn = document.getElementById('logWaBtn');
+    const logAdminPass = document.getElementById('logAdminPass');
+    const logAdminError = document.getElementById('logAdminError');
+
+    function tampilkanIsiLog() {
+      logGate.classList.add('hidden');
+      logContent.classList.remove('hidden');
+      logWaBtn.classList.remove('hidden');
+      logDateInput.value = getTodayISO();
+      muatLog(getTodayISO());
+    }
+
     document.getElementById('logAksesBtn').addEventListener('click', async function () {
       if (!firebaseReady) {
         alert('Belum terhubung ke Firebase — coba lagi sebentar lagi.');
         return;
       }
-      logDateInput.value = getTodayISO();
       logModal.classList.remove('hidden');
-      await muatLog(getTodayISO());
+      // Selalu tampilkan gerbang admin; isi log tetap tersembunyi sampai
+      // password admin yang benar dimasukkan.
+      logGate.classList.remove('hidden');
+      logContent.classList.add('hidden');
+      logWaBtn.classList.add('hidden');
+      logAdminPass.value = '';
+      logAdminError.textContent = '';
+      setTimeout(() => logAdminPass.focus(), 100);
+    });
+
+    async function cobaBukaLog() {
+      const hash = await sha256Hex(logAdminPass.value);
+      if (hash === getAdminHash()) {
+        tampilkanIsiLog();
+      } else {
+        logAdminError.textContent = 'Password admin salah.';
+        logAdminPass.value = '';
+        logAdminPass.focus();
+      }
+    }
+
+    document.getElementById('logAdminBtn').addEventListener('click', cobaBukaLog);
+    logAdminPass.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') cobaBukaLog();
     });
 
     logDateInput.addEventListener('change', function () {
