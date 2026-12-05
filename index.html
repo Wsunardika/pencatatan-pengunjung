@@ -579,6 +579,7 @@
         </div>
         <div class="action-group">
           <button type="button" class="btn-secondary" id="exportCsvBtn">Export CSV / Excel</button>
+          <button type="button" class="btn-secondary" id="exportPdfBtn">Laporan PDF</button>
           <button type="button" class="btn-danger-outline" id="clearAllBtn">Hapus Semua</button>
         </div>
       </div>
@@ -605,6 +606,9 @@
       </div>
     </div>
   </div>
+
+  <!-- jsPDF (UMD) untuk tombol Laporan PDF — hanya membaca data, tidak mengubah data -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -709,6 +713,7 @@
     const searchInput = document.getElementById('searchInput');
     const statusFilter = document.getElementById('statusFilter');
     const exportCsvBtn = document.getElementById('exportCsvBtn');
+    const exportPdfBtn = document.getElementById('exportPdfBtn');
     const clearAllBtn = document.getElementById('clearAllBtn');
 
     // Update Jam Real-time di Header
@@ -941,6 +946,129 @@
       link.download = `log-pengunjung-${getTodayISO()}.csv`;
       link.click();
       URL.revokeObjectURL(url);
+    });
+
+    // Laporan PDF — hanya MEMBACA data yang sudah ada di Firebase, lalu
+    // membuat file PDF di browser. Tidak menulis, menghapus, atau mengubah data.
+    exportPdfBtn.addEventListener('click', function () {
+      if (visitors.length === 0) {
+        alert('Tidak ada data untuk dibuat laporan.');
+        return;
+      }
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        alert('Pustaka PDF belum termuat — periksa koneksi internet lalu coba lagi.');
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+      const pageW = 210, pageH = 297, margin = 14;
+      const today = getTodayISO();
+      const now = new Date();
+      const tanggalLaporan = now.toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+
+      const todayList = visitors.filter(v => v.tanggal === today);
+      const todayPeople = todayList.reduce((s, v) => s + Number(v.jumlah), 0);
+      const keluarToday = todayList.filter(v => v.waktuKeluar).length;
+      const activeToday = todayList.length - keluarToday;
+
+      // Judul + ringkasan hari ini (angka yang sama dengan kartu statistik)
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(16);
+      doc.text('LAPORAN PENGUNJUNG', pageW / 2, 18, { align: 'center' });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.text(tanggalLaporan, pageW / 2, 25, { align: 'center' });
+      doc.text(`Total Kunjungan hari ini: ${todayList.length}  •  Total Pengunjung: ${todayPeople} orang  •  Masih di Dalam: ${activeToday}  •  Keluar: ${keluarToday}`, pageW / 2, 31, { align: 'center' });
+
+      // Tabel: No, Tanggal, Tujuan, Nama Pengunjung, Jml, Masuk, Keluar
+      const cols = [
+        { label: 'No', w: 10 },
+        { label: 'Tanggal', w: 22 },
+        { label: 'Tujuan', w: 48 },
+        { label: 'Nama Pengunjung', w: 48 },
+        { label: 'Jml', w: 12 },
+        { label: 'Masuk', w: 20 },
+        { label: 'Keluar', w: 22 }
+      ];
+      const rowH = 7;
+      let y = 40;
+      let page = 1;
+
+      function drawHeader(yPos) {
+        doc.setFillColor(37, 99, 235);
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9);
+        doc.rect(margin, yPos, pageW - margin * 2, rowH, 'F');
+        let x = margin;
+        cols.forEach(c => {
+          doc.text(c.label, x + 2, yPos + 4.8);
+          x += c.w;
+        });
+        doc.setTextColor(15, 23, 42);
+        doc.setFont('helvetica', 'normal');
+      }
+
+      function fit(text, maxW) {
+        let t = String(text == null ? '' : text);
+        const full = t;
+        while (t.length > 1 && doc.getTextWidth(t) > maxW) t = t.slice(0, -1);
+        if (t.length < full.length) t = t.slice(0, -1) + '…';
+        return t;
+      }
+
+      function drawRow(v, idx, yPos) {
+        if (idx % 2 === 0) {
+          doc.setFillColor(248, 250, 252);
+          doc.rect(margin, yPos, pageW - margin * 2, rowH, 'F');
+        }
+        doc.setFontSize(9);
+        const cells = [
+          String(idx + 1),
+          formatDateDisplay(v.tanggal),
+          v.yangDikunjungi,
+          v.namaPengunjung,
+          String(v.jumlah),
+          v.waktuMasuk || '-',
+          v.waktuKeluar || '-'
+        ];
+        let x = margin;
+        cells.forEach((cell, i) => {
+          doc.text(fit(cell, cols[i].w - 4), x + 2, yPos + 4.8);
+          x += cols[i].w;
+        });
+      }
+
+      function drawFooter() {
+        doc.setFontSize(8);
+        doc.setTextColor(100, 116, 139);
+        doc.text(`Halaman ${page}`, pageW - margin, pageH - 8, { align: 'right' });
+        doc.setTextColor(15, 23, 42);
+      }
+
+      const sorted = [...visitors].sort((a, b) => b.createdAt - a.createdAt);
+      drawHeader(y);
+      y += rowH;
+      sorted.forEach((v, i) => {
+        if (y + rowH > pageH - margin) {
+          drawFooter();
+          doc.addPage();
+          page++;
+          y = margin;
+          drawHeader(y);
+          y += rowH;
+        }
+        drawRow(v, i, y);
+        y += rowH;
+      });
+      drawFooter();
+      doc.setFontSize(8);
+      doc.setTextColor(100, 116, 139);
+      doc.text(`Dicetak: ${tanggalLaporan} ${formatTime(now)} • ${sorted.length} kunjungan`, margin, pageH - 8);
+      doc.setTextColor(15, 23, 42);
+
+      doc.save(`laporan-pengunjung-${today}.pdf`);
     });
 
     // Hapus Semua Data — hapus di Firebase
