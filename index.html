@@ -422,6 +422,23 @@
       margin-bottom: 12px;
     }
 
+    .log-date-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 0.9rem;
+    }
+
+    .log-date-row input[type="date"] {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #f8fafc;
+    }
+
     .log-list {
       overflow-y: auto;
       border: 1px solid #e2e8f0;
@@ -866,8 +883,12 @@
   <!-- Modal Log Akses — daftar IP yang membuka aplikasi hari ini -->
   <div class="log-modal hidden" id="logModal">
     <div class="log-modal-card">
-      <h2>LOG AKSES — HARI INI</h2>
+      <h2>LOG AKSES</h2>
       <p id="logModalSub">Siapa saja yang membuka aplikasi, beserta jam dan IP-nya.</p>
+      <div class="log-date-row">
+        <label for="logDateInput">Tanggal:</label>
+        <input type="date" id="logDateInput" />
+      </div>
       <div class="log-list" id="logList"></div>
       <div class="log-modal-actions">
         <button type="button" class="btn-secondary btn-wa" id="logWaBtn">Kirim WA</button>
@@ -1647,25 +1668,34 @@
       window.open(url, '_blank');
     });
 
-    // Log Akses — tampilkan siapa saja yang membuka aplikasi hari ini
-    // (jam + IP + apakah berhasil masuk). Hanya membaca koleksi accessLog.
+    // Log Akses — tampilkan siapa saja yang membuka aplikasi pada tanggal
+    // yang dipilih (jam + IP + apakah berhasil masuk). Data tersimpan per
+    // tanggal di koleksi accessLog; ganti tanggal untuk melihat hari lain.
+    // Hanya membaca koleksi accessLog.
     const logModal = document.getElementById('logModal');
     const logListEl = document.getElementById('logList');
-    document.getElementById('logAksesBtn').addEventListener('click', async function () {
-      if (!firebaseReady) {
-        alert('Belum terhubung ke Firebase — coba lagi sebentar lagi.');
-        return;
-      }
-      const today = getTodayISO();
+    const logDateInput = document.getElementById('logDateInput');
+    const logModalSub = document.getElementById('logModalSub');
+    let logTanggalDipilih = getTodayISO();
+
+    function formatTanggalID(iso) {
+      const p = (iso || '').split('-');
+      if (p.length !== 3) return iso;
+      return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]))
+        .toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+    }
+
+    async function muatLog(tanggal) {
+      logTanggalDipilih = tanggal;
+      logModalSub.textContent = 'Akses pada ' + formatTanggalID(tanggal) + '.';
       logListEl.innerHTML = '<div class="log-list-empty">Memuat…</div>';
-      logModal.classList.remove('hidden');
       try {
-        const snap = await getDocs(query(accessCol, where('tanggal', '==', today)));
+        const snap = await getDocs(query(accessCol, where('tanggal', '==', tanggal)));
         logHariIni = snap.docs.map(d => d.data());
         // Urut terbaru dulu (pakai jam HH:MM:SS — tidak perlu index komposit).
         logHariIni.sort((a, b) => (b.jam || '').localeCompare(a.jam || ''));
         if (logHariIni.length === 0) {
-          logListEl.innerHTML = '<div class="log-list-empty">Belum ada yang membuka aplikasi hari ini.</div>';
+          logListEl.innerHTML = '<div class="log-list-empty">Belum ada yang membuka aplikasi pada tanggal ini.</div>';
           return;
         }
         logListEl.innerHTML = logHariIni.map(e => {
@@ -1678,19 +1708,32 @@
         console.error('Gagal memuat log akses:', err);
         logListEl.innerHTML = '<div class="log-list-empty">Gagal memuat log akses — periksa koneksi internet lalu coba lagi.</div>';
       }
-    });
+    }
 
-    // Kirim daftar log akses hari ini ke WhatsApp (penerima dipilih di WhatsApp).
-    document.getElementById('logWaBtn').addEventListener('click', function () {
-      if (logHariIni.length === 0) {
-        alert('Belum ada yang membuka aplikasi hari ini.');
+    document.getElementById('logAksesBtn').addEventListener('click', async function () {
+      if (!firebaseReady) {
+        alert('Belum terhubung ke Firebase — coba lagi sebentar lagi.');
         return;
       }
-      const now = new Date();
-      const tanggalLaporan = now.toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+      logDateInput.value = getTodayISO();
+      logModal.classList.remove('hidden');
+      await muatLog(getTodayISO());
+    });
+
+    logDateInput.addEventListener('change', function () {
+      if (logDateInput.value) muatLog(logDateInput.value);
+    });
+
+    // Kirim daftar log akses pada tanggal yang dipilih ke WhatsApp
+    // (penerima dipilih di WhatsApp).
+    document.getElementById('logWaBtn').addEventListener('click', function () {
+      if (logHariIni.length === 0) {
+        alert('Belum ada yang membuka aplikasi pada tanggal ini.');
+        return;
+      }
       const lines = [];
       lines.push('*LOG AKSES APLIKASI*');
-      lines.push(tanggalLaporan);
+      lines.push(formatTanggalID(logTanggalDipilih));
       lines.push('');
       logHariIni.forEach(e => {
         lines.push(`• ${e.jam || '-'} — ${e.ip || '?'} — ${e.masuk ? 'Masuk aplikasi' : 'Hanya membuka'}`);
