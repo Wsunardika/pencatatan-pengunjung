@@ -773,6 +773,17 @@
       return `${h}:${m}:${s}`;
     }
 
+    // Hitung berapa orang dari satu kunjungan yang sudah keluar.
+    // Data lama tidak punya field jumlahKeluar: yang sudah keluar penuh
+    // (waktuKeluar terisi) dianggap semua keluar; yang masih di dalam = 0.
+    function keluarCount(v) {
+      if (v.waktuKeluar) return Number(v.jumlah) || 0;
+      return Number(v.jumlahKeluar) || 0;
+    }
+    function remainingCount(v) {
+      return Math.max(0, (Number(v.jumlah) || 0) - keluarCount(v));
+    }
+
     function renderAll() {
       renderTable();
       updateStats();
@@ -800,6 +811,7 @@
         jumlah: jumlah,
         waktuMasuk: formatTime(now),
         waktuKeluar: null,
+        jumlahKeluar: 0,
         selesai: false,
         createdAt: now.getTime()
       };
@@ -819,14 +831,37 @@
       inputTujuan.focus();
     });
 
-    // Fungsi Klik Tombol Keluar — update di Firebase
+    // Fungsi Klik Tombol Keluar — keluar sebagian atau semua.
+    // Kalau masih ada >1 orang di dalam, muncul popup berisi jumlah yang
+    // masih di dalam; angka itu bisa diubah (misal masuk 5, keluar 3 dulu).
+    // Kalau tinggal 1 orang, langsung keluar tanpa popup.
     window.checkOutVisitor = async function (id) {
       if (!firebaseReady) {
         alert('Belum terhubung ke Firebase — coba lagi sebentar lagi.');
         return;
       }
+      const v = visitors.find(x => x.id === id);
+      if (!v || v.waktuKeluar) return;
+      const remaining = remainingCount(v);
+      if (remaining <= 0) return;
+
+      let n = remaining;
+      if (remaining > 1) {
+        const answer = prompt('Berapa orang yang keluar?', String(remaining));
+        if (answer === null) return;
+        n = parseInt(answer, 10);
+        if (!n || n < 1 || n > remaining) {
+          alert('Jumlah tidak valid — masukkan angka 1 sampai ' + remaining + '.');
+          return;
+        }
+      }
+
       try {
-        await updateDoc(doc(db, 'visitors', id), { waktuKeluar: formatTime(new Date()) });
+        if (n === remaining) {
+          await updateDoc(doc(db, 'visitors', id), { waktuKeluar: formatTime(new Date()), jumlahKeluar: Number(v.jumlah) || 0 });
+        } else {
+          await updateDoc(doc(db, 'visitors', id), { jumlahKeluar: keluarCount(v) + n });
+        }
       } catch (err) {
         console.error('Gagal mencatat keluar:', err);
         alert('Gagal mencatat keluar — periksa koneksi internet lalu coba lagi.');
@@ -868,12 +903,12 @@
     function updateStats() {
       const today = getTodayISO();
       const activeList = visitors.filter(v => !v.waktuKeluar);
-      const activePeople = activeList.reduce((sum, v) => sum + Number(v.jumlah), 0);
+      const activePeople = activeList.reduce((sum, v) => sum + remainingCount(v), 0);
 
       const todayList = visitors.filter(v => v.tanggal === today);
       const todayPeople = todayList.reduce((sum, v) => sum + Number(v.jumlah), 0);
       const keluarList = todayList.filter(v => v.waktuKeluar);
-      const keluarPeople = keluarList.reduce((sum, v) => sum + Number(v.jumlah), 0);
+      const keluarPeople = todayList.reduce((sum, v) => sum + keluarCount(v), 0);
 
       document.getElementById('statActive').innerHTML =
         `${activeList.length} <span class="stat-unit">(${activePeople} orang)</span>`;
@@ -921,6 +956,12 @@
       tableBody.innerHTML = filtered
         .map((v, idx) => {
           const isActive = v.waktuKeluar === null;
+          // Kalau sebagian sudah keluar, kolom Jumlah menampilkan sisa/total,
+          // misal "2/5" (2 masih di dalam, 3 sudah keluar).
+          const kc = keluarCount(v);
+          const jumlahCell = (isActive && kc > 0)
+            ? `<span class="badge-count" title="${remainingCount(v)} masih di dalam, ${kc} sudah keluar">${remainingCount(v)}/${v.jumlah}</span>`
+            : `<span class="badge-count">${v.jumlah}</span>`;
           // Alur: KELUAR dulu, lalu dicek (tombol SELESAI di samping jam keluar),
           // setelah dicek tampil lencana "✓ Selesai".
           const keluarCell = isActive
@@ -935,7 +976,7 @@
               <td>${formatDateDisplay(v.tanggal)}</td>
               <td><strong>${escapeHtml(v.yangDikunjungi)}</strong></td>
               <td>${escapeHtml(v.namaPengunjung)}</td>
-              <td style="text-align: center;"><span class="badge-count">${v.jumlah}</span></td>
+              <td style="text-align: center;">${jumlahCell}</td>
               <td><span class="badge-time in">${v.waktuMasuk}</span></td>
               <td>${keluarCell}</td>
               <td style="text-align: center;">
@@ -975,7 +1016,7 @@
         v.jumlah,
         v.waktuMasuk,
         v.waktuKeluar || '-',
-        v.selesai ? 'Selesai' : (v.waktuKeluar ? 'Sudah Keluar' : 'Masih di Dalam')
+        v.selesai ? 'Selesai' : (v.waktuKeluar ? 'Sudah Keluar' : (keluarCount(v) > 0 ? `Masih di Dalam (${remainingCount(v)} dari ${v.jumlah})` : 'Masih di Dalam'))
       ]);
 
       const csvContent = '﻿' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
@@ -1012,6 +1053,8 @@
       const todayPeople = todayList.reduce((s, v) => s + Number(v.jumlah), 0);
       const keluarToday = todayList.filter(v => v.waktuKeluar).length;
       const activeToday = todayList.length - keluarToday;
+      const activePeopleToday = todayList.reduce((s, v) => s + (v.waktuKeluar ? 0 : remainingCount(v)), 0);
+      const keluarPeopleToday = todayList.reduce((s, v) => s + keluarCount(v), 0);
 
       // Judul + ringkasan hari ini (angka yang sama dengan kartu statistik)
       doc.setFont('helvetica', 'bold');
@@ -1020,7 +1063,7 @@
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(10);
       doc.text(tanggalLaporan, pageW / 2, 25, { align: 'center' });
-      doc.text(`Total Kunjungan hari ini: ${todayList.length}  •  Total Pengunjung: ${todayPeople} orang  •  Masih di Dalam: ${activeToday}  •  Keluar: ${keluarToday}`, pageW / 2, 31, { align: 'center' });
+      doc.text(`Total Kunjungan hari ini: ${todayList.length}  •  Total Pengunjung: ${todayPeople} orang  •  Masih di Dalam: ${activeToday} (${activePeopleToday} orang)  •  Keluar: ${keluarToday} (${keluarPeopleToday} orang)`, pageW / 2, 31, { align: 'center' });
 
       // Tabel: No, Tanggal, Tujuan, Nama Pengunjung, Jml, Masuk, Keluar
       const cols = [
@@ -1070,9 +1113,9 @@
           formatDateDisplay(v.tanggal),
           v.yangDikunjungi,
           v.namaPengunjung,
-          String(v.jumlah),
+          (!v.waktuKeluar && keluarCount(v) > 0) ? `${remainingCount(v)}/${v.jumlah}` : String(v.jumlah),
           v.waktuMasuk || '-',
-          v.waktuKeluar || '-'
+          v.waktuKeluar || (keluarCount(v) > 0 ? `${keluarCount(v)} keluar` : '-')
         ];
         let x = margin;
         cells.forEach((cell, i) => {
