@@ -375,6 +375,104 @@
       background: linear-gradient(135deg, #15803d, #16a34a);
     }
 
+    .btn-log {
+      background: linear-gradient(135deg, #475569, #64748b);
+    }
+
+    .btn-log:hover {
+      background: linear-gradient(135deg, #334155, #475569);
+    }
+
+    /* Modal Log Akses — daftar IP yang membuka aplikasi hari ini */
+    .log-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      padding: 16px;
+    }
+
+    .log-modal.hidden {
+      display: none;
+    }
+
+    .log-modal-card {
+      background: var(--card);
+      border-radius: 16px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35);
+      width: 100%;
+      max-width: 480px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+    }
+
+    .log-modal-card h2 {
+      font-size: 1.05rem;
+      margin-bottom: 4px;
+    }
+
+    .log-modal-card p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .log-list {
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+
+    .log-list-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      font-size: 0.88rem;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .log-list-row:last-child {
+      border-bottom: none;
+    }
+
+    .log-list-row .log-ip {
+      font-weight: 600;
+    }
+
+    .log-list-row .log-masuk {
+      color: #16a34a;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .log-list-row .log-buka {
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .log-list-empty {
+      padding: 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .log-modal-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .log-modal-actions button {
+      flex: 1;
+    }
+
     .action-group > button.btn-clear {
       background-color: #fef2f2;
       color: var(--danger);
@@ -737,6 +835,7 @@
           <button type="button" class="btn-secondary btn-csv" id="exportCsvBtn">Export CSV / Excel</button>
           <button type="button" class="btn-secondary btn-pdf" id="exportPdfBtn">Laporan PDF</button>
           <button type="button" class="btn-secondary btn-wa" id="exportWaBtn">Laporan WA</button>
+          <button type="button" class="btn-secondary btn-log" id="logAksesBtn">Log Akses</button>
           <button type="button" class="btn-danger-outline btn-clear" id="clearAllBtn">Hapus Semua</button>
         </div>
       </div>
@@ -764,13 +863,26 @@
     </div>
   </div>
 
+  <!-- Modal Log Akses — daftar IP yang membuka aplikasi hari ini -->
+  <div class="log-modal hidden" id="logModal">
+    <div class="log-modal-card">
+      <h2>LOG AKSES — HARI INI</h2>
+      <p id="logModalSub">Siapa saja yang membuka aplikasi, beserta jam dan IP-nya.</p>
+      <div class="log-list" id="logList"></div>
+      <div class="log-modal-actions">
+        <button type="button" class="btn-secondary btn-wa" id="logWaBtn">Kirim WA</button>
+        <button type="button" class="btn-secondary" id="logCloseBtn">Tutup</button>
+      </div>
+    </div>
+  </div>
+
   <!-- jsPDF (UMD) untuk tombol Laporan PDF — hanya membaca data, tidak mengubah data -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, addDoc, getDocs, onSnapshot, query, orderBy, where, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     // Konfigurasi Firebase — project: pencatatan-pengunjung (Spark, gratis)
     // apiKey ini adalah kunci klien Firebase (bukan rahasia); akses data
@@ -789,6 +901,12 @@
     const auth = getAuth(firebaseApp);
     const db = getFirestore(firebaseApp);
     const visitorsCol = collection(db, 'visitors');
+    const accessCol = collection(db, 'accessLog');
+
+    // Satu entri log per sesi browser (tab) — refresh tidak menambah entri baru.
+    const LOG_SESSION_KEY = 'pencatatan_pengunjung_log_id';
+    let logDocId = sessionStorage.getItem(LOG_SESSION_KEY) || null;
+    let logHariIni = [];
 
     const STORAGE_KEY = 'pencatatan_pengunjung_v1';
     const MIGRATED_KEY = 'pencatatan_pengunjung_migrated_v1';
@@ -840,10 +958,54 @@
       const hash = await sha256Hex(input.value);
       if (hash === getStoredHash()) {
         unlockApp();
+        tandaiMasuk();
       } else {
         document.getElementById('lockError').textContent = 'Password salah, coba lagi.';
         input.value = '';
         input.focus();
+      }
+    }
+
+    // Catat akses: setiap kali aplikasi dibuka (satu entri per sesi),
+    // simpan IP publik perangkat + jam buka ke Firestore (koleksi accessLog).
+    // IP didapat dari layanan ipify; kalau gagal, dicatat 'tidak diketahui'.
+    async function catatAkses() {
+      if (logDocId) return;
+      let ip = 'tidak diketahui';
+      try {
+        const r = await fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(5000) });
+        if (r.ok) {
+          const j = await r.json();
+          if (j.ip) ip = j.ip;
+        }
+      } catch (e) {
+        console.warn('Gagal mengambil IP publik:', e);
+      }
+      try {
+        const now = new Date();
+        const ref = await addDoc(accessCol, {
+          ip,
+          tanggal: getTodayISO(),
+          jam: formatTime(now),
+          userAgent: navigator.userAgent || '',
+          masuk: false,
+          createdAt: serverTimestamp()
+        });
+        logDocId = ref.id;
+        sessionStorage.setItem(LOG_SESSION_KEY, logDocId);
+      } catch (e) {
+        console.warn('Gagal mencatat akses:', e);
+      }
+    }
+
+    // Tandai entri log sesi ini bahwa pengunjung berhasil masuk aplikasi
+    // (melewati layar password), bukan cuma membuka link.
+    async function tandaiMasuk() {
+      if (!logDocId) return;
+      try {
+        await updateDoc(doc(db, 'accessLog', logDocId), { masuk: true });
+      } catch (e) {
+        console.warn('Gagal menandai masuk:', e);
       }
     }
 
@@ -1485,6 +1647,65 @@
       window.open(url, '_blank');
     });
 
+    // Log Akses — tampilkan siapa saja yang membuka aplikasi hari ini
+    // (jam + IP + apakah berhasil masuk). Hanya membaca koleksi accessLog.
+    const logModal = document.getElementById('logModal');
+    const logListEl = document.getElementById('logList');
+    document.getElementById('logAksesBtn').addEventListener('click', async function () {
+      if (!firebaseReady) {
+        alert('Belum terhubung ke Firebase — coba lagi sebentar lagi.');
+        return;
+      }
+      const today = getTodayISO();
+      logListEl.innerHTML = '<div class="log-list-empty">Memuat…</div>';
+      logModal.classList.remove('hidden');
+      try {
+        const snap = await getDocs(query(accessCol, where('tanggal', '==', today)));
+        logHariIni = snap.docs.map(d => d.data());
+        // Urut terbaru dulu (pakai jam HH:MM:SS — tidak perlu index komposit).
+        logHariIni.sort((a, b) => (b.jam || '').localeCompare(a.jam || ''));
+        if (logHariIni.length === 0) {
+          logListEl.innerHTML = '<div class="log-list-empty">Belum ada yang membuka aplikasi hari ini.</div>';
+          return;
+        }
+        logListEl.innerHTML = logHariIni.map(e => {
+          const status = e.masuk
+            ? '<span class="log-masuk">Masuk aplikasi</span>'
+            : '<span class="log-buka">Hanya membuka</span>';
+          return `<div class="log-list-row"><span>${e.jam || '-'} — <span class="log-ip">${e.ip || '?'}</span></span>${status}</div>`;
+        }).join('');
+      } catch (err) {
+        console.error('Gagal memuat log akses:', err);
+        logListEl.innerHTML = '<div class="log-list-empty">Gagal memuat log akses — periksa koneksi internet lalu coba lagi.</div>';
+      }
+    });
+
+    // Kirim daftar log akses hari ini ke WhatsApp (penerima dipilih di WhatsApp).
+    document.getElementById('logWaBtn').addEventListener('click', function () {
+      if (logHariIni.length === 0) {
+        alert('Belum ada yang membuka aplikasi hari ini.');
+        return;
+      }
+      const now = new Date();
+      const tanggalLaporan = now.toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+      const lines = [];
+      lines.push('*LOG AKSES APLIKASI*');
+      lines.push(tanggalLaporan);
+      lines.push('');
+      logHariIni.forEach(e => {
+        lines.push(`• ${e.jam || '-'} — ${e.ip || '?'} — ${e.masuk ? 'Masuk aplikasi' : 'Hanya membuka'}`);
+      });
+      const url = 'https://wa.me/?text=' + encodeURIComponent(lines.join('\n'));
+      window.open(url, '_blank');
+    });
+
+    document.getElementById('logCloseBtn').addEventListener('click', function () {
+      logModal.classList.add('hidden');
+    });
+    logModal.addEventListener('click', function (ev) {
+      if (ev.target === logModal) logModal.classList.add('hidden');
+    });
+
     // Hapus Semua Data — hapus di Firebase. HANYA ADMIN.
     clearAllBtn.addEventListener('click', async function () {
       if (visitors.length === 0) return;
@@ -1558,6 +1779,10 @@
     setSyncStatus('Menghubungkan ke Firebase…');
     try {
       await signInAnonymously(auth);
+      // Mulai mencatat akses (IP + jam) untuk sesi ini; kalau tab ini sudah
+      // dalam keadaan terbuka (sesi lama), tandai langsung sudah masuk.
+      await catatAkses();
+      if (sessionStorage.getItem(UNLOCK_KEY) === '1') tandaiMasuk();
       const q = query(visitorsCol, orderBy('createdAt', 'asc'));
       let firstSnapshot = true;
       onSnapshot(q, (snap) => {
