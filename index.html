@@ -1075,7 +1075,15 @@
       }
     };
 
-    // Fungsi Edit Satu Baris — ubah Tujuan, Nama, dan Jumlah.
+    // Format waktu harus JJ:MM:DD (24 jam), misal 13:57:34.
+    function isValidTime(str) {
+      const m = /^(\d{2}):(\d{2}):(\d{2})$/.exec(str);
+      if (!m) return false;
+      const h = Number(m[1]), min = Number(m[2]), s = Number(m[3]);
+      return h >= 0 && h <= 23 && min >= 0 && min <= 59 && s >= 0 && s <= 59;
+    }
+
+    // Fungsi Edit Satu Baris — ubah Tujuan, Nama, Jumlah, dan Waktu.
     // HANYA ADMIN yang bisa mengedit (diminta password admin dulu).
     window.editVisitor = async function (id) {
       if (!firebaseReady) {
@@ -1092,16 +1100,37 @@
       if (nama === null) return;
       const jumlahStr = prompt('Jumlah Pengunjung:', String(v.jumlah));
       if (jumlahStr === null) return;
+      const masuk = prompt('Waktu Masuk (JJ:MM:DD):', v.waktuMasuk);
+      if (masuk === null) return;
+      let keluarBaru = null;
+      if (v.waktuKeluar) {
+        const keluar = prompt('Waktu Keluar (JJ:MM:DD):', v.waktuKeluar);
+        if (keluar === null) return;
+        keluarBaru = keluar.trim();
+        if (!isValidTime(keluarBaru)) {
+          alert('Format Waktu Keluar harus JJ:MM:DD, contoh 15:02:10.');
+          return;
+        }
+      }
 
       const tujuanBaru = tujuan.trim();
       const namaBaru = nama.trim();
       const jumlahBaru = parseInt(jumlahStr, 10);
+      const masukBaru = masuk.trim();
       if (!tujuanBaru || !namaBaru) {
         alert('Tujuan dan Nama tidak boleh kosong.');
         return;
       }
       if (!jumlahBaru || jumlahBaru < 1 || jumlahBaru > 999) {
         alert('Jumlah harus angka 1 sampai 999.');
+        return;
+      }
+      if (!isValidTime(masukBaru)) {
+        alert('Format Waktu Masuk harus JJ:MM:DD, contoh 13:57:34.');
+        return;
+      }
+      if (keluarBaru !== null && keluarBaru < masukBaru) {
+        alert('Waktu Keluar tidak boleh lebih awal dari Waktu Masuk.');
         return;
       }
       const sudahKeluar = keluarCount(v);
@@ -1111,7 +1140,8 @@
       }
 
       try {
-        const patch = { yangDikunjungi: tujuanBaru, namaPengunjung: namaBaru, jumlah: jumlahBaru };
+        const patch = { yangDikunjungi: tujuanBaru, namaPengunjung: namaBaru, jumlah: jumlahBaru, waktuMasuk: masukBaru };
+        if (keluarBaru !== null) patch.waktuKeluar = keluarBaru;
         // Kalau jumlah baru sama dengan yang sudah keluar, berarti semua
         // sudah keluar — tandai waktu keluarnya sekalian.
         if (!v.waktuKeluar && jumlahBaru === sudahKeluar) {
