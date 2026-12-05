@@ -1344,11 +1344,11 @@
       const cols = [
         { label: 'No', w: 10 },
         { label: 'Tanggal', w: 22 },
-        { label: 'Tujuan', w: 48 },
-        { label: 'Nama Pengunjung', w: 48 },
+        { label: 'Tujuan', w: 40 },
+        { label: 'Nama Pengunjung', w: 40 },
         { label: 'Jml', w: 12 },
         { label: 'Masuk', w: 20 },
-        { label: 'Keluar', w: 22 }
+        { label: 'Keluar', w: 38 }
       ];
       const rowH = 7;
       let y = 40;
@@ -1390,7 +1390,9 @@
           v.namaPengunjung,
           (!v.waktuKeluar && keluarCount(v) > 0) ? `${remainingCount(v)}/${v.jumlah}` : String(v.jumlah),
           v.waktuMasuk || '-',
-          v.waktuKeluar || (keluarCount(v) > 0 ? `${keluarCount(v)} keluar` : '-')
+          v.waktuKeluar
+            ? (v.selesai ? `${v.waktuKeluar} Selesai` : v.waktuKeluar)
+            : (keluarCount(v) > 0 ? `${keluarCount(v)} keluar` : '-')
         ];
         let x = margin;
         cells.forEach((cell, i) => {
