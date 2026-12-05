@@ -607,6 +607,7 @@
       <div class="clock-box" id="liveClock">Memuat waktu...</div>
       <div class="header-actions">
         <button type="button" class="btn-secondary btn-small" id="btnChangePass">Ganti Password</button>
+        <button type="button" class="btn-secondary btn-small" id="btnChangeAdminPass">Ganti Password Admin</button>
         <button type="button" class="btn-secondary btn-small" id="btnLock">Kunci</button>
       </div>
     </header>
@@ -737,6 +738,13 @@
     const UNLOCK_KEY = 'pencatatan_pengunjung_unlocked';
     const DEFAULT_PASS_HASH = '53c53f94c14fcb148b396c5f2a390e73c3b2ad4c8f41f2396009059064448cee';
 
+    // Password admin — hanya admin yang bisa menandai kunjungan SELESAI.
+    // Disimpan sebagai hash SHA-256, bukan teks polos. Penggantian per
+    // perangkat tersimpan di localStorage (seperti password aplikasi).
+    const ADMIN_PASS_KEY = 'pencatatan_pengunjung_admin_pass';
+    const ADMIN_KEY = 'pencatatan_pengunjung_admin';
+    const DEFAULT_ADMIN_PASS_HASH = 'd7bd7c1669591a3ec8a74e55d9ebfa487ad1f91fa4b86d30642f72b11d1ef56a';
+
     async function sha256Hex(text) {
       const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
       return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -748,6 +756,7 @@
 
     function lockApp() {
       sessionStorage.removeItem(UNLOCK_KEY);
+      sessionStorage.removeItem(ADMIN_KEY);
       document.getElementById('lockError').textContent = '';
       document.getElementById('lockPassword').value = '';
       document.getElementById('lockScreen').classList.remove('hidden');
@@ -792,6 +801,51 @@
       }
       localStorage.setItem(PASS_KEY, await sha256Hex(next));
       alert('Password berhasil diganti.');
+    }
+
+    function getAdminHash() {
+      return localStorage.getItem(ADMIN_PASS_KEY) || DEFAULT_ADMIN_PASS_HASH;
+    }
+
+    function isAdmin() {
+      return sessionStorage.getItem(ADMIN_KEY) === '1';
+    }
+
+    // Minta password admin sekali per sesi; kalau benar, mode admin aktif
+    // sampai aplikasi dikunci atau tab ditutup.
+    async function requireAdmin() {
+      if (isAdmin()) return true;
+      const input = prompt('Masukkan password admin:');
+      if (input === null) return false;
+      if ((await sha256Hex(input)) === getAdminHash()) {
+        sessionStorage.setItem(ADMIN_KEY, '1');
+        return true;
+      }
+      alert('Password admin salah — hanya admin yang bisa menandai selesai.');
+      return false;
+    }
+
+    async function changeAdminPassword() {
+      const current = prompt('Masukkan password admin yang sekarang:');
+      if (current === null) return;
+      if ((await sha256Hex(current)) !== getAdminHash()) {
+        alert('Password admin salah.');
+        return;
+      }
+      const next = prompt('Masukkan password admin baru (minimal 4 karakter):');
+      if (next === null) return;
+      if (next.length < 4) {
+        alert('Password admin baru minimal 4 karakter.');
+        return;
+      }
+      const confirmPass = prompt('Ulangi password admin baru:');
+      if (confirmPass === null) return;
+      if (next !== confirmPass) {
+        alert('Password admin baru tidak sama.');
+        return;
+      }
+      localStorage.setItem(ADMIN_PASS_KEY, await sha256Hex(next));
+      alert('Password admin berhasil diganti.');
     }
 
     const form = document.getElementById('visitorForm');
@@ -938,11 +992,13 @@
 
     // Fungsi Klik Tombol Selesai — pengecekan setelah keluar: tandai kunjungan
     // sudah dicek dan selesai. Hanya muncul setelah pengunjung keluar.
+    // HANYA ADMIN yang bisa menandai selesai (diminta password admin dulu).
     window.completeVisitor = async function (id) {
       if (!firebaseReady) {
         alert('Belum terhubung ke Firebase — coba lagi sebentar lagi.');
         return;
       }
+      if (!(await requireAdmin())) return;
       try {
         await updateDoc(doc(db, 'visitors', id), { selesai: true, waktuSelesai: formatTime(new Date()) });
       } catch (err) {
@@ -1250,6 +1306,7 @@
     });
     document.getElementById('btnLock').addEventListener('click', lockApp);
     document.getElementById('btnChangePass').addEventListener('click', changePassword);
+    document.getElementById('btnChangeAdminPass').addEventListener('click', changeAdminPassword);
     if (sessionStorage.getItem(UNLOCK_KEY) === '1') {
       document.getElementById('lockScreen').classList.add('hidden');
     } else {
