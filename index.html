@@ -306,6 +306,19 @@
       background-color: var(--success-hover);
     }
 
+    .btn-batal {
+      background-color: #f1f5f9;
+      color: var(--muted);
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      box-shadow: none;
+      border: 1px solid #e2e8f0;
+    }
+
+    .btn-batal:hover {
+      background-color: #e2e8f0;
+    }
+
     .badge-selesai {
       display: inline-block;
       background: #dcfce7;
@@ -1447,6 +1460,25 @@
       }
     };
 
+    // Batalkan Keluar — kembalikan pengunjung ke 'Masih di Dalam' (misal
+    // tadi salah klik KELUAR). HANYA ADMIN, dengan konfirmasi dulu.
+    window.batalKeluar = async function (id) {
+      if (!firebaseReady) {
+        alert('Belum terhubung ke Firebase — coba lagi sebentar lagi.');
+        return;
+      }
+      const v = visitors.find(x => x.id === id);
+      if (!v || !v.waktuKeluar) return;
+      if (!(await requireAdmin())) return;
+      if (!confirm(`Batalkan keluar ${v.namaPengunjung}? Dia akan kembali ke 'Masih di Dalam'.`)) return;
+      try {
+        await updateDoc(doc(db, 'visitors', id), { waktuKeluar: null, jumlahKeluar: 0, selesai: false, waktuSelesai: null });
+      } catch (err) {
+        console.error('Gagal membatalkan keluar:', err);
+        alert('Gagal membatalkan keluar — periksa koneksi internet lalu coba lagi.');
+      }
+    };
+
     // Format waktu harus JJ:MM:DD (24 jam), misal 13:57:34.
     function isValidTime(str) {
       const m = /^(\d{2}):(\d{2}):(\d{2})$/.exec(str);
@@ -1628,8 +1660,8 @@
           const keluarCell = isActive
             ? `<button type="button" class="btn-keluar" onclick="checkOutVisitor('${v.id}')">KELUAR</button>`
             : (v.selesai
-              ? `<span class="badge-time">${v.waktuKeluar}</span> <span class="badge-selesai" title="Dicek selesai ${v.waktuSelesai || ''}">✓ Selesai</span>`
-              : `<span class="badge-time">${v.waktuKeluar}</span> <button type="button" class="btn-selesai" onclick="completeVisitor('${v.id}')">SELESAI</button>`);
+              ? `<span class="badge-time">${v.waktuKeluar}</span> <span class="badge-selesai" title="Dicek selesai ${v.waktuSelesai || ''}">✓ Selesai</span> <button type="button" class="btn-batal" onclick="batalKeluar('${v.id}')">Batal Keluar</button>`
+              : `<span class="badge-time">${v.waktuKeluar}</span> <button type="button" class="btn-selesai" onclick="completeVisitor('${v.id}')">SELESAI</button> <button type="button" class="btn-batal" onclick="batalKeluar('${v.id}')">Batal Keluar</button>`);
 
           return `
             <tr class="${isActive ? 'row-active' : ''}">
