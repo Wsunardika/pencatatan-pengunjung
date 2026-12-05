@@ -1403,6 +1403,10 @@
       const remaining = remainingCount(v);
       if (remaining <= 0) return;
 
+      // Konfirmasi dulu setelah tombol KELUAR ditekan — mencegah salah klik
+      // (pernah kejadian: pengunjung yang belum keluar malah tercatat keluar).
+      if (!confirm(`Yakin ${v.namaPengunjung} sudah keluar (${remaining} orang)?`)) return;
+
       let n = remaining;
       if (remaining > 1) {
         const answer = prompt('Berapa orang yang keluar?', String(remaining));
@@ -1471,11 +1475,16 @@
       const masuk = prompt('Waktu Masuk (JJ:MM:DD):', v.waktuMasuk);
       if (masuk === null) return;
       let keluarBaru = null;
+      let batalKeluar = false;
       if (v.waktuKeluar) {
-        const keluar = prompt('Waktu Keluar (JJ:MM:DD):', v.waktuKeluar);
+        // Kosongkan isinya untuk membatalkan keluar (pengunjung kembali
+        // ke 'Masih di Dalam') — berguna kalau tadi salah klik KELUAR.
+        const keluar = prompt('Waktu Keluar (JJ:MM:DD, kosongkan untuk batalkan keluar):', v.waktuKeluar);
         if (keluar === null) return;
         keluarBaru = keluar.trim();
-        if (!isValidTime(keluarBaru)) {
+        if (keluarBaru === '') {
+          batalKeluar = true;
+        } else if (!isValidTime(keluarBaru)) {
           alert('Format Waktu Keluar harus JJ:MM:DD, contoh 15:02:10.');
           return;
         }
@@ -1497,11 +1506,12 @@
         alert('Format Waktu Masuk harus JJ:MM:DD, contoh 13:57:34.');
         return;
       }
-      if (keluarBaru !== null && keluarBaru < masukBaru) {
+      if (keluarBaru !== null && keluarBaru !== '' && keluarBaru < masukBaru) {
         alert('Waktu Keluar tidak boleh lebih awal dari Waktu Masuk.');
         return;
       }
-      const sudahKeluar = keluarCount(v);
+      // Kalau keluarnya dibatalkan, dihitung belum ada yang keluar.
+      const sudahKeluar = batalKeluar ? 0 : keluarCount(v);
       if (jumlahBaru < sudahKeluar) {
         alert(`Jumlah tidak boleh kurang dari ${sudahKeluar} — sudah ada ${sudahKeluar} orang yang keluar.`);
         return;
@@ -1509,7 +1519,16 @@
 
       try {
         const patch = { yangDikunjungi: tujuanBaru, namaPengunjung: namaBaru, jumlah: jumlahBaru, waktuMasuk: masukBaru };
-        if (keluarBaru !== null) patch.waktuKeluar = keluarBaru;
+        if (batalKeluar) {
+          // Batalkan keluar: kembali ke 'Masih di Dalam', hapus juga
+          // tanda Selesai kalau sudah sempat dicek.
+          patch.waktuKeluar = null;
+          patch.jumlahKeluar = 0;
+          patch.selesai = false;
+          patch.waktuSelesai = null;
+        } else if (keluarBaru !== null) {
+          patch.waktuKeluar = keluarBaru;
+        }
         // Kalau jumlah baru sama dengan yang sudah keluar, berarti semua
         // sudah keluar — tandai waktu keluarnya sekalian.
         if (!v.waktuKeluar && jumlahBaru === sudahKeluar) {
