@@ -1298,13 +1298,11 @@
       const todayList = visitors.filter(v => v.tanggal === today);
       const todayPeople = todayList.reduce((s, v) => s + Number(v.jumlah), 0);
       const keluarToday = todayList.filter(v => v.waktuKeluar).length;
-      const keluarPeopleToday = todayList.reduce((s, v) => s + keluarCount(v), 0);
 
       // Yang masih di dalam (semua tanggal, sesuai kartu statistik), urut
       // dari yang pertama masuk.
       const activeList = visitors.filter(v => !v.waktuKeluar)
         .sort((a, b) => a.createdAt - b.createdAt);
-      const activePeople = activeList.reduce((s, v) => s + remainingCount(v), 0);
 
       const lines = [];
       lines.push('*LAPORAN PENGUNJUNG*');
@@ -1312,18 +1310,23 @@
       lines.push('');
       lines.push(`• Total Kunjungan: ${todayList.length}`);
       lines.push(`• Total Pengunjung: ${todayPeople} orang`);
-      lines.push(`• Masih di Dalam: ${activeList.length} kunjungan (${activePeople} orang)`);
-      lines.push(`• Keluar: ${keluarToday} kunjungan (${keluarPeopleToday} orang)`);
+      lines.push(`• Masih di Dalam: ${activeList.length} kunjungan`);
+      lines.push(`• Keluar: ${keluarToday} kunjungan`);
       lines.push('');
-      lines.push('*Masih di Dalam:*');
-      if (activeList.length === 0) {
+      // Yang masih di dalam dikelompokkan per tujuan, misal:
+      // A : 5 pengunjung
+      // C : 3 pengunjung
+      const byTujuan = {};
+      activeList.forEach(v => {
+        byTujuan[v.yangDikunjungi] = (byTujuan[v.yangDikunjungi] || 0) + remainingCount(v);
+      });
+      lines.push('Masih didalam');
+      const tujuanList = Object.keys(byTujuan).sort((a, b) => a.localeCompare(b, 'id'));
+      if (tujuanList.length === 0) {
         lines.push('Tidak ada pengunjung di dalam.');
       } else {
-        activeList.forEach((v, i) => {
-          const sisa = remainingCount(v);
-          const orang = sisa === Number(v.jumlah) ? `${v.jumlah} orang` : `${sisa} dari ${v.jumlah} orang`;
-          const tglSingkat = v.tanggal.split('-').slice(1).reverse().join('/');
-          lines.push(`${i + 1}. ${v.namaPengunjung} — ${v.yangDikunjungi} — ${tglSingkat} ${v.waktuMasuk} (${orang})`);
+        tujuanList.forEach(t => {
+          lines.push(`${t} : ${byTujuan[t]} pengunjung`);
         });
       }
 
