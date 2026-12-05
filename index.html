@@ -319,6 +319,35 @@
       background-color: #e2e8f0;
     }
 
+    /* Sel Waktu Keluar yang ringkas: jam + status sebaris, aksi kecil */
+    .keluar-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+    }
+
+    .keluar-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .btn-selesai-sm {
+      padding: 5px 10px;
+      font-size: 0.8rem;
+    }
+
+    .btn-batal-link {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.8rem;
+      padding: 2px 0;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
     .badge-selesai {
       display: inline-block;
       background: #dcfce7;
@@ -1657,11 +1686,13 @@
             : `<span class="badge-count">${v.jumlah}</span>`;
           // Alur: KELUAR dulu, lalu dicek (tombol SELESAI di samping jam keluar),
           // setelah dicek tampil lencana "✓ Selesai".
+          // Sel keluar dibuat ringkas: jam + status sebaris, tombol aksi
+          // kecil berdampingan — supaya baris tidak menjulang ke bawah.
           const keluarCell = isActive
             ? `<button type="button" class="btn-keluar" onclick="checkOutVisitor('${v.id}')">KELUAR</button>`
             : (v.selesai
-              ? `<span class="badge-time">${v.waktuKeluar}</span> <span class="badge-selesai" title="Dicek selesai ${v.waktuSelesai || ''}">✓ Selesai</span> <button type="button" class="btn-batal" onclick="batalKeluar('${v.id}')">Batal Keluar</button>`
-              : `<span class="badge-time">${v.waktuKeluar}</span> <button type="button" class="btn-selesai" onclick="completeVisitor('${v.id}')">SELESAI</button> <button type="button" class="btn-batal" onclick="batalKeluar('${v.id}')">Batal Keluar</button>`);
+              ? `<div class="keluar-cell"><div><span class="badge-time">${v.waktuKeluar}</span> <span class="badge-selesai" title="Dicek selesai ${v.waktuSelesai || ''}">✓ Selesai</span></div><button type="button" class="btn-batal-link" onclick="batalKeluar('${v.id}')">↩ Batal Keluar</button></div>`
+              : `<div class="keluar-cell"><span class="badge-time">${v.waktuKeluar}</span><div class="keluar-actions"><button type="button" class="btn-selesai btn-selesai-sm" onclick="completeVisitor('${v.id}')">SELESAI</button><button type="button" class="btn-batal" onclick="batalKeluar('${v.id}')">Batal</button></div></div>`);
 
           return `
             <tr class="${isActive ? 'row-active' : ''}">
