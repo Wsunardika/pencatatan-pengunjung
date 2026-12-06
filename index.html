@@ -1833,7 +1833,7 @@
               : `<div class="keluar-cell"><div class="keluar-actions"><button type="button" class="btn-keluar" onclick="checkOutVisitor('${v.id}')">KELUAR</button><button type="button" class="btn-selesai btn-selesai-sm" onclick="completeVisitor('${v.id}')">SELESAI</button></div></div>`)
             : (v.selesai
               ? `<div class="keluar-cell"><div class="keluar-actions"><span class="badge-time">${v.waktuKeluar}</span><span class="badge-selesai" title="Dicek selesai ${v.waktuSelesai || ''}">✓ Selesai</span></div><button type="button" class="btn-batal-link" onclick="batalKeluar('${v.id}')">↩ Batal Keluar</button></div>`
-              : `<div class="keluar-cell"><span class="badge-time">${v.waktuKeluar}</span><div class="keluar-actions"><button type="button" class="btn-selesai btn-selesai-sm" onclick="completeVisitor('${v.id}')">SELESAI</button><button type="button" class="btn-batal" onclick="batalKeluar('${v.id}')">Batal</button></div></div>`);
+              : `<div class="keluar-cell"><div class="keluar-actions"><span class="badge-time">${v.waktuKeluar}</span><button type="button" class="btn-selesai btn-selesai-sm" onclick="completeVisitor('${v.id}')">SELESAI</button></div><button type="button" class="btn-batal-link" onclick="batalKeluar('${v.id}')">↩ Batal Keluar</button></div>`);
 
           return `
             <tr class="${isActive ? 'row-active' : ''}">
