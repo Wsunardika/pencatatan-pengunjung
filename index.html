@@ -764,16 +764,21 @@
       vertical-align: middle;
     }
 
-    tr.row-active {
-      background: linear-gradient(90deg, #eef2ff, #f5f3ff);
+    /* Warna baris seperti di PDF: hijau kalau sudah Selesai, merah kalau belum. */
+    tr.row-selesai {
+      background-color: #dcfce7;
     }
 
-    tr:hover {
-      background-color: #f8fafc;
+    tr.row-belum {
+      background-color: #fee2e2;
     }
 
-    tr.row-active:hover {
-      background-color: #e0e7ff;
+    tr.row-selesai:hover {
+      background-color: #bbf7d0;
+    }
+
+    tr.row-belum:hover {
+      background-color: #fecaca;
     }
 
     .badge-time {
@@ -1836,7 +1841,7 @@
               : `<div class="keluar-cell"><div class="keluar-actions"><span class="badge-time">${v.waktuKeluar}</span><button type="button" class="btn-selesai btn-selesai-sm" onclick="completeVisitor('${v.id}')">SELESAI</button></div><button type="button" class="btn-batal-link" onclick="batalKeluar('${v.id}')">↩ Batal Keluar</button></div>`);
 
           return `
-            <tr class="${isActive ? 'row-active' : ''}">
+            <tr class="${v.selesai ? 'row-selesai' : 'row-belum'}">
               <td>${idx + 1}</td>
               <td>${formatDateDisplay(v.tanggal)}</td>
               <td><strong>${escapeHtml(v.yangDikunjungi)}</strong></td>
