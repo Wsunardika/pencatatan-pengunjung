@@ -1972,6 +1972,9 @@
           doc.setFillColor(248, 250, 252);
           doc.rect(margin, yPos, pageW - margin * 2, rowH, 'F');
         }
+        // Warna baris: hijau kalau sudah Selesai, merah kalau belum.
+        if (v.selesai) doc.setTextColor(22, 163, 74);
+        else doc.setTextColor(220, 38, 38);
         doc.setFontSize(9);
         const cells = [
           String(idx + 1),
@@ -1989,6 +1992,7 @@
           doc.text(fit(cell, cols[i].w - 4), x + 2, yPos + 4.8);
           x += cols[i].w;
         });
+        doc.setTextColor(15, 23, 42);
       }
 
       function drawFooter() {
@@ -2013,6 +2017,23 @@
         drawRow(v, i, y);
         y += rowH;
       });
+      // Keterangan warna di bawah tabel: hijau = Selesai, merah = Belum.
+      let legendY = y + 6;
+      if (legendY + 6 > pageH - 14) {
+        drawFooter();
+        doc.addPage();
+        page++;
+        legendY = margin;
+      }
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setFillColor(22, 163, 74);
+      doc.rect(margin, legendY, 4, 4, 'F');
+      doc.setTextColor(15, 23, 42);
+      doc.text('Hijau: Selesai', margin + 6, legendY + 3.5);
+      doc.setFillColor(220, 38, 38);
+      doc.rect(margin + 40, legendY, 4, 4, 'F');
+      doc.text('Merah: Belum selesai', margin + 46, legendY + 3.5);
       drawFooter();
       doc.setFontSize(8);
       doc.setTextColor(100, 116, 139);
