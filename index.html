@@ -350,6 +350,13 @@
       display: flex;
       gap: 6px;
       align-items: center;
+      flex-wrap: nowrap;
+    }
+
+    /* Isi baris aksi tidak boleh menyusut / melipat — "✓ Selesai" harus
+       selalu sebaris, jangan sampai centangnya pindah ke baris atas. */
+    .keluar-actions > * {
+      flex-shrink: 0;
     }
 
     .btn-selesai-sm {
@@ -375,6 +382,8 @@
       padding: 4px 10px;
       border-radius: 999px;
       font-size: 0.85rem;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .btn-secondary {
@@ -777,6 +786,8 @@
       border-radius: 999px;
       font-size: 0.88rem;
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .badge-time.in {
@@ -1821,7 +1832,7 @@
               ? `<div class="keluar-cell"><div class="keluar-actions"><button type="button" class="btn-keluar" onclick="checkOutVisitor('${v.id}')">KELUAR</button><span class="badge-selesai" title="Dicek selesai ${v.waktuSelesai || ''}">✓ Selesai</span></div><button type="button" class="btn-batal-link" onclick="batalSelesai('${v.id}')">↩ Batal Selesai</button></div>`
               : `<div class="keluar-cell"><div class="keluar-actions"><button type="button" class="btn-keluar" onclick="checkOutVisitor('${v.id}')">KELUAR</button><button type="button" class="btn-selesai btn-selesai-sm" onclick="completeVisitor('${v.id}')">SELESAI</button></div></div>`)
             : (v.selesai
-              ? `<div class="keluar-cell"><div><span class="badge-time">${v.waktuKeluar}</span> <span class="badge-selesai" title="Dicek selesai ${v.waktuSelesai || ''}">✓ Selesai</span></div><button type="button" class="btn-batal-link" onclick="batalKeluar('${v.id}')">↩ Batal Keluar</button></div>`
+              ? `<div class="keluar-cell"><div class="keluar-actions"><span class="badge-time">${v.waktuKeluar}</span><span class="badge-selesai" title="Dicek selesai ${v.waktuSelesai || ''}">✓ Selesai</span></div><button type="button" class="btn-batal-link" onclick="batalKeluar('${v.id}')">↩ Batal Keluar</button></div>`
               : `<div class="keluar-cell"><span class="badge-time">${v.waktuKeluar}</span><div class="keluar-actions"><button type="button" class="btn-selesai btn-selesai-sm" onclick="completeVisitor('${v.id}')">SELESAI</button><button type="button" class="btn-batal" onclick="batalKeluar('${v.id}')">Batal</button></div></div>`);
 
           return `
