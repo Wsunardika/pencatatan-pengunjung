@@ -1019,6 +1019,7 @@
         <div class="action-group">
           <button type="button" class="btn-secondary btn-csv" id="exportCsvBtn">Export CSV / Excel</button>
           <button type="button" class="btn-secondary btn-pdf" id="exportPdfBtn">Laporan PDF</button>
+          <button type="button" class="btn-secondary btn-pdf" id="pdfGabunganBtn">PDF Gabungan</button>
           <button type="button" class="btn-secondary btn-wa" id="exportWaBtn">Laporan WA</button>
           <button type="button" class="btn-secondary btn-log" id="logAksesBtn">Log Akses</button>
           <button type="button" class="btn-danger-outline btn-clear" id="clearAllBtn">Hapus Semua</button>
@@ -1072,6 +1073,27 @@
       <div class="log-modal-actions">
         <button type="button" class="btn-secondary btn-wa hidden" id="logWaBtn">Kirim WA</button>
         <button type="button" class="btn-secondary" id="logCloseBtn">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Laporan PDF Gabungan — pilih rentang tanggal, satu PDF berisi
+       tiap hari dalam rentang itu (hari tanpa data dilewati). -->
+  <div class="log-modal hidden" id="pdfGabunganModal">
+    <div class="log-modal-card">
+      <h2>LAPORAN PDF GABUNGAN</h2>
+      <p>Gabungkan laporan beberapa hari dalam satu file PDF.</p>
+      <div class="log-date-row">
+        <label for="pdfDari">Dari:</label>
+        <input type="date" id="pdfDari" />
+      </div>
+      <div class="log-date-row">
+        <label for="pdfSampai">Sampai:</label>
+        <input type="date" id="pdfSampai" />
+      </div>
+      <div class="log-modal-actions">
+        <button type="button" class="btn-secondary btn-pdf" id="pdfGabunganBuatBtn">Buat PDF</button>
+        <button type="button" class="btn-secondary" id="pdfGabunganTutupBtn">Tutup</button>
       </div>
     </div>
   </div>
@@ -1897,9 +1919,17 @@
 
     // Laporan PDF — hanya MEMBACA data yang sudah ada di Firebase, lalu
     // membuat file PDF di browser. Tidak menulis, menghapus, atau mengubah data.
-    exportPdfBtn.addEventListener('click', function () {
+    // buatPdf(dates): satu PDF untuk satu atau beberapa tanggal (gabungan) —
+    // judul utama sekali, lalu tiap tanggal punya subjudul + tabel sendiri.
+    function buatPdf(dates) {
       if (visitors.length === 0) {
         alert('Tidak ada data untuk dibuat laporan.');
+        return;
+      }
+      if (!dates || dates.length === 0) return;
+      const adaData = dates.some(t => visitors.some(v => v.tanggal === t));
+      if (!adaData) {
+        alert('Tidak ada data pada tanggal yang dipilih.');
         return;
       }
       if (!window.jspdf || !window.jspdf.jsPDF) {
@@ -1910,25 +1940,18 @@
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ unit: 'mm', format: 'a4' });
       const pageW = 210, pageH = 297, margin = 14;
-      const today = tanggalTampil;
       const now = new Date();
-      const tanggalLaporan = formatTanggalID(today);
+      const tanggalLaporan = dates.length > 1
+        ? `${formatTanggalID(dates[0])} s/d ${formatTanggalID(dates[dates.length - 1])}`
+        : formatTanggalID(dates[0]);
 
-      const todayList = visitors.filter(v => v.tanggal === today);
-      const todayPeople = todayList.reduce((s, v) => s + Number(v.jumlah), 0);
-      const keluarToday = todayList.filter(v => v.waktuKeluar).length;
-      const activeToday = todayList.length - keluarToday;
-      const activePeopleToday = todayList.reduce((s, v) => s + (v.waktuKeluar ? 0 : remainingCount(v)), 0);
-      const keluarPeopleToday = todayList.reduce((s, v) => s + keluarCount(v), 0);
-
-      // Judul + ringkasan hari ini (angka yang sama dengan kartu statistik)
+      // Judul utama sekali di halaman pertama
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(16);
-      doc.text('LAPORAN PENGUNJUNG', pageW / 2, 18, { align: 'center' });
+      doc.text(dates.length > 1 ? 'LAPORAN PENGUNJUNG GABUNGAN' : 'LAPORAN PENGUNJUNG', pageW / 2, 18, { align: 'center' });
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(10);
       doc.text(tanggalLaporan, pageW / 2, 25, { align: 'center' });
-      doc.text(`Total Kunjungan: ${todayList.length}  •  Total Pengunjung: ${todayPeople} orang  •  Masih di Dalam: ${activeToday} (${activePeopleToday} orang)  •  Keluar: ${keluarToday} (${keluarPeopleToday} orang)`, pageW / 2, 31, { align: 'center' });
 
       // Tabel: No, Tanggal, Tujuan, Nama Pengunjung, Jml, Masuk, Keluar
       const cols = [
@@ -1941,8 +1964,9 @@
         { label: 'Keluar', w: 38 }
       ];
       const rowH = 7;
-      let y = 40;
+      let y = 30;
       let page = 1;
+      let totalKunjungan = 0;
 
       function drawHeader(yPos) {
         doc.setFillColor(37, 99, 235);
@@ -1968,13 +1992,11 @@
       }
 
       function drawRow(v, idx, yPos) {
-        if (idx % 2 === 0) {
-          doc.setFillColor(248, 250, 252);
-          doc.rect(margin, yPos, pageW - margin * 2, rowH, 'F');
-        }
-        // Warna baris: hijau kalau sudah Selesai, merah kalau belum.
-        if (v.selesai) doc.setTextColor(22, 163, 74);
-        else doc.setTextColor(220, 38, 38);
+        // Blok warna baris: hijau kalau sudah Selesai, merah kalau belum.
+        if (v.selesai) doc.setFillColor(220, 252, 231);
+        else doc.setFillColor(254, 226, 226);
+        doc.rect(margin, yPos, pageW - margin * 2, rowH, 'F');
+        doc.setTextColor(15, 23, 42);
         doc.setFontSize(9);
         const cells = [
           String(idx + 1),
@@ -2002,20 +2024,47 @@
         doc.setTextColor(15, 23, 42);
       }
 
-      const sorted = [...todayList].sort((a, b) => a.createdAt - b.createdAt);
-      drawHeader(y);
-      y += rowH;
-      sorted.forEach((v, i) => {
-        if (y + rowH > pageH - margin) {
+      // Tiap tanggal: subjudul + ringkasan + tabel sendiri (hari tanpa data
+      // dilewati). Tabel panjang lanjut ke halaman berikut dengan header baru.
+      dates.forEach((tgl, di) => {
+        const todayList = visitors.filter(v => v.tanggal === tgl);
+        if (todayList.length === 0) return;
+        const todayPeople = todayList.reduce((s, v) => s + Number(v.jumlah), 0);
+        const keluarToday = todayList.filter(v => v.waktuKeluar).length;
+        const activeToday = todayList.length - keluarToday;
+        const activePeopleToday = todayList.reduce((s, v) => s + (v.waktuKeluar ? 0 : remainingCount(v)), 0);
+        const keluarPeopleToday = todayList.reduce((s, v) => s + keluarCount(v), 0);
+        if (di > 0) y += 4;
+        if (y + rowH * 3 + 12 > pageH - margin) {
           drawFooter();
           doc.addPage();
           page++;
           y = margin;
-          drawHeader(y);
-          y += rowH;
         }
-        drawRow(v, i, y);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.setTextColor(15, 23, 42);
+        doc.text(formatTanggalID(tgl), margin, y + 4);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.text(`Total Kunjungan: ${todayList.length}  •  Total Pengunjung: ${todayPeople} orang  •  Masih di Dalam: ${activeToday} (${activePeopleToday} orang)  •  Keluar: ${keluarToday} (${keluarPeopleToday} orang)`, margin, y + 10);
+        y += 14;
+        drawHeader(y);
         y += rowH;
+        const sorted = [...todayList].sort((a, b) => a.createdAt - b.createdAt);
+        sorted.forEach((v, i) => {
+          if (y + rowH > pageH - margin) {
+            drawFooter();
+            doc.addPage();
+            page++;
+            y = margin;
+            drawHeader(y);
+            y += rowH;
+          }
+          drawRow(v, i, y);
+          y += rowH;
+        });
+        totalKunjungan += sorted.length;
       });
       // Keterangan warna di bawah tabel: hijau = Selesai, merah = Belum.
       let legendY = y + 6;
@@ -2027,20 +2076,61 @@
       }
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
-      doc.setFillColor(22, 163, 74);
-      doc.rect(margin, legendY, 4, 4, 'F');
+      doc.setFillColor(220, 252, 231);
+      doc.setDrawColor(22, 163, 74);
+      doc.rect(margin, legendY, 4, 4, 'FD');
       doc.setTextColor(15, 23, 42);
       doc.text('Hijau: Selesai', margin + 6, legendY + 3.5);
-      doc.setFillColor(220, 38, 38);
-      doc.rect(margin + 40, legendY, 4, 4, 'F');
+      doc.setFillColor(254, 226, 226);
+      doc.setDrawColor(220, 38, 38);
+      doc.rect(margin + 40, legendY, 4, 4, 'FD');
       doc.text('Merah: Belum selesai', margin + 46, legendY + 3.5);
+      doc.setDrawColor(0);
       drawFooter();
       doc.setFontSize(8);
       doc.setTextColor(100, 116, 139);
-      doc.text(`Dicetak: ${tanggalLaporan} ${formatTime(now)} • ${sorted.length} kunjungan`, margin, pageH - 8);
+      doc.text(`Dicetak: ${tanggalLaporan} ${formatTime(now)} • ${totalKunjungan} kunjungan`, margin, pageH - 8);
       doc.setTextColor(15, 23, 42);
 
-      doc.save(`laporan-pengunjung-${today}.pdf`);
+      doc.save(dates.length > 1 ? `laporan-pengunjung-${dates[0]}_sd_${dates[dates.length - 1]}.pdf` : `laporan-pengunjung-${dates[0]}.pdf`);
+    }
+
+    // Laporan PDF satu hari (tanggal yang sedang ditampilkan)
+    exportPdfBtn.addEventListener('click', function () {
+      buatPdf([tanggalTampil]);
+    });
+
+    // Laporan PDF gabungan — pilih rentang tanggal lewat modal (maks. 31 hari)
+    const pdfGabunganBtn = document.getElementById('pdfGabunganBtn');
+    const pdfGabunganModal = document.getElementById('pdfGabunganModal');
+    const pdfDari = document.getElementById('pdfDari');
+    const pdfSampai = document.getElementById('pdfSampai');
+    pdfGabunganBtn.addEventListener('click', function () {
+      pdfDari.value = tanggalTampil;
+      pdfSampai.value = tanggalTampil;
+      pdfGabunganModal.classList.remove('hidden');
+    });
+    document.getElementById('pdfGabunganTutupBtn').addEventListener('click', function () {
+      pdfGabunganModal.classList.add('hidden');
+    });
+    pdfGabunganModal.addEventListener('click', function (e) {
+      if (e.target === pdfGabunganModal) pdfGabunganModal.classList.add('hidden');
+    });
+    document.getElementById('pdfGabunganBuatBtn').addEventListener('click', function () {
+      const dari = pdfDari.value, sampai = pdfSampai.value;
+      if (!dari || !sampai) { alert('Pilih tanggal awal dan tanggal akhir dulu.'); return; }
+      if (dari > sampai) { alert('Tanggal awal tidak boleh lebih besar dari tanggal akhir.'); return; }
+      const mulai = new Date(Number(dari.slice(0, 4)), Number(dari.slice(5, 7)) - 1, Number(dari.slice(8, 10)));
+      const akhir = new Date(Number(sampai.slice(0, 4)), Number(sampai.slice(5, 7)) - 1, Number(sampai.slice(8, 10)));
+      if ((akhir - mulai) / 86400000 > 30) { alert('Rentang maksimal 31 hari.'); return; }
+      const dates = [];
+      const d = new Date(mulai);
+      while (d <= akhir) {
+        dates.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+        d.setDate(d.getDate() + 1);
+      }
+      pdfGabunganModal.classList.add('hidden');
+      buatPdf(dates);
     });
 
     // Laporan WA — buka WhatsApp dengan teks laporan sudah terisi (ringkasan
