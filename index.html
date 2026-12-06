@@ -609,6 +609,18 @@
       border-radius: 8px;
       border: 1px solid #e2e8f0;
       display: block;
+      cursor: zoom-in;
+    }
+
+    /* Foto besar di dalam modal — tetap di aplikasi, tidak buka tab baru */
+    .foto-modal-img {
+      width: 100%;
+      max-height: 60vh;
+      object-fit: contain;
+      border-radius: 12px;
+      display: block;
+      margin: 12px 0;
+      background: #f1f5f9;
     }
 
     .log-modal-actions {
@@ -1054,6 +1066,17 @@
       <div class="log-modal-actions">
         <button type="button" class="btn-secondary btn-wa hidden" id="logWaBtn">Kirim WA</button>
         <button type="button" class="btn-secondary" id="logCloseBtn">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Penampil foto di dalam aplikasi (bukan tab baru) -->
+  <div class="log-modal hidden" id="fotoModal">
+    <div class="log-modal-card">
+      <h2 id="fotoModalTitle">FOTO PENGUNJUNG</h2>
+      <img id="fotoModalImg" class="foto-modal-img" alt="Foto pengunjung" />
+      <div class="log-modal-actions">
+        <button type="button" class="btn-secondary" id="fotoCloseBtn">Tutup</button>
       </div>
     </div>
   </div>
@@ -1741,7 +1764,7 @@
               <td>${formatDateDisplay(v.tanggal)}</td>
               <td><strong>${escapeHtml(v.yangDikunjungi)}</strong></td>
               <td>${escapeHtml(v.namaPengunjung)}</td>
-              <td>${v.foto ? `<a href="${v.foto}" target="_blank" rel="noopener"><img src="${v.foto}" class="foto-thumb" alt="Foto pengunjung" /></a>` : '—'}</td>
+              <td>${v.foto ? `<img src="${v.foto}" class="foto-thumb" alt="Foto pengunjung" onclick="lihatFoto('${v.id}')" />` : '—'}</td>
               <td style="text-align: center;">${jumlahCell}</td>
               <td><span class="badge-time in">${v.waktuMasuk}</span></td>
               <td>${keluarCell}</td>
@@ -1754,6 +1777,29 @@
         })
         .join('');
     }
+
+    // Lihat foto di dalam aplikasi (modal), bukan tab baru — di HP, membuka
+    // foto data URL di tab baru bisa melempar keluar dari browser.
+    const fotoModal = document.getElementById('fotoModal');
+    const fotoModalImg = document.getElementById('fotoModalImg');
+    const fotoModalTitle = document.getElementById('fotoModalTitle');
+    window.lihatFoto = function (id) {
+      const v = visitors.find(x => x.id === id);
+      if (!v || !v.foto) return;
+      fotoModalImg.src = v.foto;
+      fotoModalTitle.textContent = 'FOTO — ' + (v.namaPengunjung || 'PENGUNJUNG');
+      fotoModal.classList.remove('hidden');
+    };
+    document.getElementById('fotoCloseBtn').addEventListener('click', function () {
+      fotoModal.classList.add('hidden');
+      fotoModalImg.removeAttribute('src');
+    });
+    fotoModal.addEventListener('click', function (ev) {
+      if (ev.target === fotoModal) {
+        fotoModal.classList.add('hidden');
+        fotoModalImg.removeAttribute('src');
+      }
+    });
 
     function escapeHtml(str) {
       return String(str)
