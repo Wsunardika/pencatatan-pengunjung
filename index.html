@@ -687,6 +687,18 @@
       font-size: 0.9rem;
     }
 
+    /* Pemilih tanggal tampilan (per hari, default hari ini) */
+    .date-input {
+      min-width: 150px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+    }
+
+    .btn-today {
+      padding: 8px 14px;
+      font-size: 0.85rem;
+    }
+
     .action-group {
       display: flex;
       gap: 8px;
@@ -983,6 +995,8 @@
             <option value="IN">Masih di Dalam</option>
             <option value="OUT">Sudah Keluar</option>
           </select>
+          <input type="date" id="filterDateInput" class="date-input" title="Tampilkan tanggal" />
+          <button type="button" id="todayBtn" class="btn-secondary btn-today" title="Kembali ke hari ini">Hari ini</button>
         </div>
         <div class="action-group">
           <button type="button" class="btn-secondary btn-csv" id="exportCsvBtn">Export CSV / Excel</button>
@@ -1285,6 +1299,13 @@
     const tableBody = document.getElementById('visitorTableBody');
     const searchInput = document.getElementById('searchInput');
     const statusFilter = document.getElementById('statusFilter');
+    const filterDateInput = document.getElementById('filterDateInput');
+    const todayBtn = document.getElementById('todayBtn');
+    // Tanggal yang ditampilkan di tabel + statistik + laporan. Default hari
+    // ini; data lama TIDAK dihapus — pilih tanggal lain untuk melihat hari
+    // sebelumnya, tekan "Hari ini" untuk kembali.
+    let tanggalTampil = getTodayISO();
+    filterDateInput.value = tanggalTampil;
     const exportCsvBtn = document.getElementById('exportCsvBtn');
     const exportPdfBtn = document.getElementById('exportPdfBtn');
     const exportWaBtn = document.getElementById('exportWaBtn');
@@ -1640,8 +1661,8 @@
 
     // Update Statistik Atas
     function updateStats() {
-      const today = getTodayISO();
-      const activeList = visitors.filter(v => !v.waktuKeluar);
+      const today = tanggalTampil;
+      const activeList = visitors.filter(v => v.tanggal === today && !v.waktuKeluar);
       const activePeople = activeList.reduce((sum, v) => sum + remainingCount(v), 0);
 
       const todayList = visitors.filter(v => v.tanggal === today);
@@ -1666,6 +1687,8 @@
 
       const filtered = visitors
         .filter(v => {
+          // Tampilkan hanya tanggal yang dipilih (default hari ini).
+          if (v.tanggal !== tanggalTampil) return false;
           const matchKeyword =
             v.namaPengunjung.toLowerCase().includes(keyword) ||
             v.yangDikunjungi.toLowerCase().includes(keyword);
@@ -1686,7 +1709,7 @@
         tableBody.innerHTML = `
           <tr>
             <td colspan="9" class="empty-state">
-              Belum ada data pengunjung yang ditampilkan.
+              Belum ada data pengunjung pada ${formatDateDisplay(tanggalTampil)}.
             </td>
           </tr>
         `;
@@ -1743,16 +1766,28 @@
     // Filter & Pencarian
     searchInput.addEventListener('input', renderTable);
     statusFilter.addEventListener('change', renderTable);
+    filterDateInput.addEventListener('change', function () {
+      tanggalTampil = filterDateInput.value || getTodayISO();
+      updateStats();
+      renderTable();
+    });
+    todayBtn.addEventListener('click', function () {
+      tanggalTampil = getTodayISO();
+      filterDateInput.value = tanggalTampil;
+      updateStats();
+      renderTable();
+    });
 
-    // Export ke CSV
+    // Export ke CSV (data tanggal yang sedang ditampilkan)
     exportCsvBtn.addEventListener('click', function () {
-      if (visitors.length === 0) {
+      const list = visitors.filter(v => v.tanggal === tanggalTampil);
+      if (list.length === 0) {
         alert('Tidak ada data untuk di-export.');
         return;
       }
 
       const headers = ['No', 'Tanggal', 'Tujuan', 'Nama Pengunjung', 'Jumlah Pengunjung', 'Waktu Masuk', 'Waktu Keluar', 'Status'];
-      const rows = visitors.map((v, i) => [
+      const rows = list.map((v, i) => [
         i + 1,
         v.tanggal,
         `"${v.yangDikunjungi.replace(/"/g, '""')}"`,
@@ -1769,7 +1804,7 @@
 
       const link = document.createElement('a');
       link.href = url;
-      link.download = `log-pengunjung-${getTodayISO()}.csv`;
+      link.download = `log-pengunjung-${tanggalTampil}.csv`;
       link.click();
       URL.revokeObjectURL(url);
     });
@@ -1789,9 +1824,9 @@
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ unit: 'mm', format: 'a4' });
       const pageW = 210, pageH = 297, margin = 14;
-      const today = getTodayISO();
+      const today = tanggalTampil;
       const now = new Date();
-      const tanggalLaporan = now.toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+      const tanggalLaporan = formatTanggalID(today);
 
       const todayList = visitors.filter(v => v.tanggal === today);
       const todayPeople = todayList.reduce((s, v) => s + Number(v.jumlah), 0);
@@ -1807,7 +1842,7 @@
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(10);
       doc.text(tanggalLaporan, pageW / 2, 25, { align: 'center' });
-      doc.text(`Total Kunjungan hari ini: ${todayList.length}  •  Total Pengunjung: ${todayPeople} orang  •  Masih di Dalam: ${activeToday} (${activePeopleToday} orang)  •  Keluar: ${keluarToday} (${keluarPeopleToday} orang)`, pageW / 2, 31, { align: 'center' });
+      doc.text(`Total Kunjungan: ${todayList.length}  •  Total Pengunjung: ${todayPeople} orang  •  Masih di Dalam: ${activeToday} (${activePeopleToday} orang)  •  Keluar: ${keluarToday} (${keluarPeopleToday} orang)`, pageW / 2, 31, { align: 'center' });
 
       // Tabel: No, Tanggal, Tujuan, Nama Pengunjung, Jml, Masuk, Keluar
       const cols = [
@@ -1877,7 +1912,7 @@
         doc.setTextColor(15, 23, 42);
       }
 
-      const sorted = [...visitors].sort((a, b) => a.createdAt - b.createdAt);
+      const sorted = [...todayList].sort((a, b) => a.createdAt - b.createdAt);
       drawHeader(y);
       y += rowH;
       sorted.forEach((v, i) => {
@@ -1905,22 +1940,22 @@
     // hari ini + daftar pengunjung yang masih di dalam beserta tujuannya).
     // Hanya MEMBACA data; tidak mengubah data. Penerima dipilih di WhatsApp.
     exportWaBtn.addEventListener('click', function () {
-      if (visitors.length === 0) {
+      const list = visitors.filter(v => v.tanggal === tanggalTampil);
+      if (list.length === 0) {
         alert('Tidak ada data untuk dibuat laporan.');
         return;
       }
 
-      const today = getTodayISO();
-      const now = new Date();
-      const tanggalLaporan = now.toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+      const today = tanggalTampil;
+      const tanggalLaporan = formatTanggalID(today);
 
-      const todayList = visitors.filter(v => v.tanggal === today);
+      const todayList = list;
       const todayPeople = todayList.reduce((s, v) => s + Number(v.jumlah), 0);
       const keluarToday = todayList.filter(v => v.waktuKeluar).length;
 
-      // Yang masih di dalam (semua tanggal, sesuai kartu statistik), urut
-      // dari yang pertama masuk.
-      const activeList = visitors.filter(v => !v.waktuKeluar)
+      // Yang masih di dalam (tanggal yang ditampilkan, sesuai kartu
+      // statistik), urut dari yang pertama masuk.
+      const activeList = todayList.filter(v => !v.waktuKeluar)
         .sort((a, b) => a.createdAt - b.createdAt);
       const activePeople = activeList.reduce((s, v) => s + remainingCount(v), 0);
 
