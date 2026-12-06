@@ -458,6 +458,24 @@
       background: linear-gradient(135deg, #334155, #475569);
     }
 
+    .btn-backup {
+      background: linear-gradient(135deg, #0f766e, #14b8a6);
+      color: #fff;
+    }
+
+    .btn-backup:hover {
+      background: linear-gradient(135deg, #0d5c56, #0f766e);
+    }
+
+    .btn-restore {
+      background: linear-gradient(135deg, #7c3aed, #8b5cf6);
+      color: #fff;
+    }
+
+    .btn-restore:hover {
+      background: linear-gradient(135deg, #6d28d9, #7c3aed);
+    }
+
     /* Modal Log Akses — daftar IP yang membuka aplikasi hari ini */
     .log-modal {
       position: fixed;
@@ -1037,6 +1055,9 @@
           <button type="button" class="btn-secondary btn-pdf" id="exportPdfBtn">Laporan PDF</button>
           <button type="button" class="btn-secondary btn-wa" id="exportWaBtn">Laporan WA</button>
           <button type="button" class="btn-secondary btn-log" id="logAksesBtn">Log Akses</button>
+          <button type="button" class="btn-secondary btn-backup" id="backupBtn">Backup Data</button>
+          <button type="button" class="btn-secondary btn-restore" id="restoreBtn">Pulihkan</button>
+          <input type="file" id="restoreFileInput" accept=".json,application/json" class="hidden" />
           <button type="button" class="btn-danger-outline btn-clear" id="clearAllBtn">Hapus Semua</button>
         </div>
       </div>
@@ -1935,6 +1956,87 @@
       link.download = `log-pengunjung-${tanggalTampil}.csv`;
       link.click();
       URL.revokeObjectURL(url);
+    });
+
+    // Backup Data — unduh SEMUA data kunjungan (semua tanggal) sebagai satu
+    // file JSON, termasuk foto. Hanya MEMBACA data; tidak mengubah data.
+    const backupBtn = document.getElementById('backupBtn');
+    backupBtn.addEventListener('click', function () {
+      if (visitors.length === 0) {
+        alert('Tidak ada data untuk di-backup.');
+        return;
+      }
+      const data = {
+        app: 'pencatatan-pengunjung',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        count: visitors.length,
+        visitors: [...visitors].sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0))
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `backup-pengunjung-${getTodayISO()}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Pulihkan — baca file backup JSON lalu tulis kembali ke Firebase.
+    // HANYA ADMIN (menulis data), dengan konfirmasi. Dokumen ditulis dengan
+    // ID aslinya, jadi memulihkan file yang sama dua kali tidak menggandakan data.
+    const restoreBtn = document.getElementById('restoreBtn');
+    const restoreFileInput = document.getElementById('restoreFileInput');
+    restoreBtn.addEventListener('click', function () {
+      if (!firebaseReady) {
+        alert('Belum terhubung ke Firebase — coba lagi sebentar lagi.');
+        return;
+      }
+      restoreFileInput.value = '';
+      restoreFileInput.click();
+    });
+    restoreFileInput.addEventListener('change', async function () {
+      const file = restoreFileInput.files && restoreFileInput.files[0];
+      if (!file) return;
+      let parsed;
+      try {
+        parsed = JSON.parse(await file.text());
+      } catch (err) {
+        alert('File tidak bisa dibaca — pastikan ini file backup JSON dari aplikasi ini.');
+        return;
+      }
+      const list = Array.isArray(parsed) ? parsed : parsed.visitors;
+      if (!Array.isArray(list) || list.length === 0) {
+        alert('File backup tidak berisi data kunjungan.');
+        return;
+      }
+      if (!(await requireAdmin())) return;
+      if (!confirm(`Pulihkan ${list.length} data kunjungan dari file ini? Data dengan ID yang sama akan ditimpa.`)) return;
+      const FIELDS = ['tanggal', 'yangDikunjungi', 'namaPengunjung', 'jumlah', 'waktuMasuk', 'waktuKeluar', 'jumlahKeluar', 'selesai', 'waktuSelesai', 'foto', 'createdAt'];
+      let ok = 0, skip = 0;
+      try {
+        for (let i = 0; i < list.length; i += 400) {
+          const batch = writeBatch(db);
+          for (const item of list.slice(i, i + 400)) {
+            if (!item || typeof item.id !== 'string' || !item.tanggal || !item.namaPengunjung) { skip++; continue; }
+            const data = { id: item.id };
+            for (const f of FIELDS) if (item[f] !== undefined) data[f] = item[f];
+            data.jumlah = Number(data.jumlah) || 1;
+            data.jumlahKeluar = Number(data.jumlahKeluar) || 0;
+            data.selesai = !!data.selesai;
+            data.waktuKeluar = data.waktuKeluar || null;
+            data.waktuSelesai = data.waktuSelesai || null;
+            data.createdAt = Number(data.createdAt) || Date.now();
+            batch.set(doc(db, 'visitors', item.id), data, { merge: true });
+            ok++;
+          }
+          await batch.commit();
+        }
+        alert(`Pemulihan selesai: ${ok} data dipulihkan${skip ? `, ${skip} dilewati (tidak valid)` : ''}.`);
+      } catch (err) {
+        console.error('Gagal memulihkan:', err);
+        alert(`Pemulihan gagal di tengah jalan — ${ok} data sudah tersimpan. Periksa koneksi internet lalu coba lagi.`);
+      }
     });
 
     // Laporan PDF — hanya MEMBACA data yang sudah ada di Firebase, lalu
