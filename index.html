@@ -2133,7 +2133,7 @@
         dates.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
         d.setDate(d.getDate() + 1);
       }
-      pdfGabunganModal.classList.add('hidden');
+      pdfModal.classList.add('hidden');
       buatPdf(dates);
     });
 
