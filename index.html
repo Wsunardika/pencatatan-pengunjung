@@ -1565,6 +1565,25 @@
       }
     };
 
+    // Batalkan tanda Selesai — hanya untuk tamu yang masih di dalam (kalau
+    // sudah keluar, pakai Batal Keluar). HANYA ADMIN, dengan konfirmasi.
+    window.batalSelesai = async function (id) {
+      if (!firebaseReady) {
+        alert('Belum terhubung ke Firebase — coba lagi sebentar lagi.');
+        return;
+      }
+      const v = visitors.find(x => x.id === id);
+      if (!v || v.waktuKeluar || !v.selesai) return;
+      if (!(await requireAdmin())) return;
+      if (!confirm(`Batalkan tanda Selesai untuk ${v.namaPengunjung}?`)) return;
+      try {
+        await updateDoc(doc(db, 'visitors', id), { selesai: false, waktuSelesai: null });
+      } catch (err) {
+        console.error('Gagal membatalkan selesai:', err);
+        alert('Gagal membatalkan selesai — periksa koneksi internet lalu coba lagi.');
+      }
+    };
+
     // Batalkan Keluar — kembalikan pengunjung ke 'Masih di Dalam' (misal
     // tadi salah klik KELUAR). HANYA ADMIN, dengan konfirmasi dulu.
     window.batalKeluar = async function (id) {
@@ -1576,8 +1595,11 @@
       if (!v || !v.waktuKeluar) return;
       if (!(await requireAdmin())) return;
       if (!confirm(`Batalkan keluar ${v.namaPengunjung}? Dia akan kembali ke 'Masih di Dalam'.`)) return;
+      // Kalau Selesai ditandai SEBELUM keluar (waktuSelesai < waktuKeluar),
+      // tanda itu bukan bagian dari checkout ini — pertahankan.
+      const keepSelesai = v.selesai && v.waktuSelesai && v.waktuKeluar && v.waktuSelesai < v.waktuKeluar;
       try {
-        await updateDoc(doc(db, 'visitors', id), { waktuKeluar: null, jumlahKeluar: 0, selesai: false, waktuSelesai: null });
+        await updateDoc(doc(db, 'visitors', id), { waktuKeluar: null, jumlahKeluar: 0, ...(keepSelesai ? {} : { selesai: false, waktuSelesai: null }) });
       } catch (err) {
         console.error('Gagal membatalkan keluar:', err);
         alert('Gagal membatalkan keluar — periksa koneksi internet lalu coba lagi.');
@@ -1766,8 +1788,12 @@
           // setelah dicek tampil lencana "✓ Selesai".
           // Sel keluar dibuat ringkas: jam + status sebaris, tombol aksi
           // kecil berdampingan — supaya baris tidak menjulang ke bawah.
+          // SELESAI bisa dipakai sebelum keluar (tamu masih di dalam) maupun
+          // sesudah keluar.
           const keluarCell = isActive
-            ? `<button type="button" class="btn-keluar" onclick="checkOutVisitor('${v.id}')">KELUAR</button>`
+            ? (v.selesai
+              ? `<div class="keluar-cell"><div class="keluar-actions"><button type="button" class="btn-keluar" onclick="checkOutVisitor('${v.id}')">KELUAR</button><span class="badge-selesai" title="Dicek selesai ${v.waktuSelesai || ''}">✓ Selesai</span></div><button type="button" class="btn-batal-link" onclick="batalSelesai('${v.id}')">↩ Batal Selesai</button></div>`
+              : `<div class="keluar-cell"><div class="keluar-actions"><button type="button" class="btn-keluar" onclick="checkOutVisitor('${v.id}')">KELUAR</button><button type="button" class="btn-selesai btn-selesai-sm" onclick="completeVisitor('${v.id}')">SELESAI</button></div></div>`)
             : (v.selesai
               ? `<div class="keluar-cell"><div><span class="badge-time">${v.waktuKeluar}</span> <span class="badge-selesai" title="Dicek selesai ${v.waktuSelesai || ''}">✓ Selesai</span></div><button type="button" class="btn-batal-link" onclick="batalKeluar('${v.id}')">↩ Batal Keluar</button></div>`
               : `<div class="keluar-cell"><span class="badge-time">${v.waktuKeluar}</span><div class="keluar-actions"><button type="button" class="btn-selesai btn-selesai-sm" onclick="completeVisitor('${v.id}')">SELESAI</button><button type="button" class="btn-batal" onclick="batalKeluar('${v.id}')">Batal</button></div></div>`);
@@ -1855,7 +1881,7 @@
         v.jumlah,
         v.waktuMasuk,
         v.waktuKeluar || '-',
-        v.selesai ? 'Selesai' : (v.waktuKeluar ? 'Sudah Keluar' : (keluarCount(v) > 0 ? `Masih di Dalam (${remainingCount(v)} dari ${v.jumlah})` : 'Masih di Dalam'))
+        v.selesai && v.waktuKeluar ? 'Selesai' : (v.waktuKeluar ? 'Sudah Keluar' : (v.selesai ? 'Masih di Dalam (Selesai)' : (keluarCount(v) > 0 ? `Masih di Dalam (${remainingCount(v)} dari ${v.jumlah})` : 'Masih di Dalam')))
       ]);
 
       const csvContent = '﻿' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
@@ -1956,7 +1982,7 @@
           v.waktuMasuk || '-',
           v.waktuKeluar
             ? (v.selesai ? `${v.waktuKeluar} Selesai` : v.waktuKeluar)
-            : (keluarCount(v) > 0 ? `${keluarCount(v)} keluar` : '-')
+            : (v.selesai ? 'Selesai' : (keluarCount(v) > 0 ? `${keluarCount(v)} keluar` : '-'))
         ];
         let x = margin;
         cells.forEach((cell, i) => {
