@@ -1019,7 +1019,6 @@
         <div class="action-group">
           <button type="button" class="btn-secondary btn-csv" id="exportCsvBtn">Export CSV / Excel</button>
           <button type="button" class="btn-secondary btn-pdf" id="exportPdfBtn">Laporan PDF</button>
-          <button type="button" class="btn-secondary btn-pdf" id="pdfGabunganBtn">PDF Gabungan</button>
           <button type="button" class="btn-secondary btn-wa" id="exportWaBtn">Laporan WA</button>
           <button type="button" class="btn-secondary btn-log" id="logAksesBtn">Log Akses</button>
           <button type="button" class="btn-danger-outline btn-clear" id="clearAllBtn">Hapus Semua</button>
@@ -1077,12 +1076,17 @@
     </div>
   </div>
 
-  <!-- Modal Laporan PDF Gabungan — pilih rentang tanggal, satu PDF berisi
-       tiap hari dalam rentang itu (hari tanpa data dilewati). -->
-  <div class="log-modal hidden" id="pdfGabunganModal">
+  <!-- Modal Laporan PDF — satu tombol, dua pilihan: laporan 1 hari (tanggal
+       yang sedang ditampilkan) atau gabungan beberapa hari (rentang tanggal,
+       maks. 31 hari; hari tanpa data dilewati). -->
+  <div class="log-modal hidden" id="pdfModal">
     <div class="log-modal-card">
-      <h2>LAPORAN PDF GABUNGAN</h2>
-      <p>Gabungkan laporan beberapa hari dalam satu file PDF.</p>
+      <h2>LAPORAN PDF</h2>
+      <p>Pilih laporan satu hari atau gabungan beberapa hari.</p>
+      <div class="log-date-row">
+        <span id="pdfSatuHariLabel" style="flex: 1;">Satu hari: —</span>
+        <button type="button" class="btn-secondary btn-pdf" id="pdfSatuHariBtn">Buat PDF 1 Hari</button>
+      </div>
       <div class="log-date-row">
         <label for="pdfDari">Dari:</label>
         <input type="date" id="pdfDari" />
@@ -1092,8 +1096,8 @@
         <input type="date" id="pdfSampai" />
       </div>
       <div class="log-modal-actions">
-        <button type="button" class="btn-secondary btn-pdf" id="pdfGabunganBuatBtn">Buat PDF</button>
-        <button type="button" class="btn-secondary" id="pdfGabunganTutupBtn">Tutup</button>
+        <button type="button" class="btn-secondary btn-pdf" id="pdfGabunganBuatBtn">Buat PDF Gabungan</button>
+        <button type="button" class="btn-secondary" id="pdfTutupBtn">Tutup</button>
       </div>
     </div>
   </div>
@@ -2095,26 +2099,26 @@
       doc.save(dates.length > 1 ? `laporan-pengunjung-${dates[0]}_sd_${dates[dates.length - 1]}.pdf` : `laporan-pengunjung-${dates[0]}.pdf`);
     }
 
-    // Laporan PDF satu hari (tanggal yang sedang ditampilkan)
-    exportPdfBtn.addEventListener('click', function () {
-      buatPdf([tanggalTampil]);
-    });
-
-    // Laporan PDF gabungan — pilih rentang tanggal lewat modal (maks. 31 hari)
-    const pdfGabunganBtn = document.getElementById('pdfGabunganBtn');
-    const pdfGabunganModal = document.getElementById('pdfGabunganModal');
+    // Laporan PDF — satu tombol: klik membuka pilihan 1 hari atau gabungan
+    const pdfModal = document.getElementById('pdfModal');
     const pdfDari = document.getElementById('pdfDari');
     const pdfSampai = document.getElementById('pdfSampai');
-    pdfGabunganBtn.addEventListener('click', function () {
+    const pdfSatuHariLabel = document.getElementById('pdfSatuHariLabel');
+    exportPdfBtn.addEventListener('click', function () {
       pdfDari.value = tanggalTampil;
       pdfSampai.value = tanggalTampil;
-      pdfGabunganModal.classList.remove('hidden');
+      pdfSatuHariLabel.textContent = 'Satu hari: ' + formatTanggalID(tanggalTampil);
+      pdfModal.classList.remove('hidden');
     });
-    document.getElementById('pdfGabunganTutupBtn').addEventListener('click', function () {
-      pdfGabunganModal.classList.add('hidden');
+    document.getElementById('pdfSatuHariBtn').addEventListener('click', function () {
+      pdfModal.classList.add('hidden');
+      buatPdf([tanggalTampil]);
     });
-    pdfGabunganModal.addEventListener('click', function (e) {
-      if (e.target === pdfGabunganModal) pdfGabunganModal.classList.add('hidden');
+    document.getElementById('pdfTutupBtn').addEventListener('click', function () {
+      pdfModal.classList.add('hidden');
+    });
+    pdfModal.addEventListener('click', function (e) {
+      if (e.target === pdfModal) pdfModal.classList.add('hidden');
     });
     document.getElementById('pdfGabunganBuatBtn').addEventListener('click', function () {
       const dari = pdfDari.value, sampai = pdfSampai.value;
