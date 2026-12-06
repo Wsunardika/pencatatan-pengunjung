@@ -1047,6 +1047,11 @@
             <option value="IN">Masih di Dalam</option>
             <option value="OUT">Sudah Keluar</option>
           </select>
+          <select id="selesaiFilter" title="Filter Selesai">
+            <option value="ALL">Selesai: Semua</option>
+            <option value="DONE">Selesai</option>
+            <option value="TODO">Belum Selesai</option>
+          </select>
           <input type="date" id="filterDateInput" class="date-input" title="Tampilkan tanggal" />
           <button type="button" id="todayBtn" class="btn-secondary btn-today" title="Kembali ke hari ini">Hari ini</button>
         </div>
@@ -1399,6 +1404,7 @@
     const tableBody = document.getElementById('visitorTableBody');
     const searchInput = document.getElementById('searchInput');
     const statusFilter = document.getElementById('statusFilter');
+    const selesaiFilter = document.getElementById('selesaiFilter');
     const filterDateInput = document.getElementById('filterDateInput');
     const todayBtn = document.getElementById('todayBtn');
     // Tanggal yang ditampilkan di tabel + statistik + laporan. Default hari
@@ -1806,6 +1812,7 @@
     function renderTable() {
       const keyword = searchInput.value.toLowerCase().trim();
       const filter = statusFilter.value;
+      const selesai = selesaiFilter.value;
 
       const filtered = visitors
         .filter(v => {
@@ -1815,8 +1822,11 @@
             v.namaPengunjung.toLowerCase().includes(keyword) ||
             v.yangDikunjungi.toLowerCase().includes(keyword);
           if (!matchKeyword) return false;
-          if (filter === 'IN') return v.waktuKeluar === null;
-          if (filter === 'OUT') return v.waktuKeluar !== null;
+          // Kedua filter digabung: status keluar/masuk DAN status Selesai.
+          if (filter === 'IN' && v.waktuKeluar !== null) return false;
+          if (filter === 'OUT' && v.waktuKeluar === null) return false;
+          if (selesai === 'DONE' && !v.selesai) return false;
+          if (selesai === 'TODO' && v.selesai) return false;
           return true;
         })
         .sort((a, b) => {
@@ -1828,10 +1838,15 @@
         });
 
       if (filtered.length === 0) {
+        const emptyMsg = selesai === 'DONE'
+          ? `Tidak ada pengunjung Selesai pada ${formatDateDisplay(tanggalTampil)}.`
+          : selesai === 'TODO'
+            ? `Tidak ada pengunjung yang Belum Selesai pada ${formatDateDisplay(tanggalTampil)}.`
+            : `Belum ada data pengunjung pada ${formatDateDisplay(tanggalTampil)}.`;
         tableBody.innerHTML = `
           <tr>
             <td colspan="9" class="empty-state">
-              Belum ada data pengunjung pada ${formatDateDisplay(tanggalTampil)}.
+              ${emptyMsg}
             </td>
           </tr>
         `;
@@ -1915,6 +1930,7 @@
     // Filter & Pencarian
     searchInput.addEventListener('input', renderTable);
     statusFilter.addEventListener('change', renderTable);
+    selesaiFilter.addEventListener('change', renderTable);
     filterDateInput.addEventListener('change', function () {
       tanggalTampil = filterDateInput.value || getTodayISO();
       updateStats();
