@@ -1968,38 +1968,18 @@
       updateRunningText(todayList, activePeople, keluarPeople);
     }
 
-    // Running text di bawah judul: ringkasan + status tiap pengunjung
-    // pada tanggal yang ditampilkan, yang masih di dalam maupun sudah keluar.
+    // Running text di bawah judul: hanya jumlah yang masih di dalam
+    // dan yang sudah keluar pada tanggal yang ditampilkan.
     let runningTextCache = '';
     function updateRunningText(todayList, activePeople, keluarPeople) {
       const track = document.getElementById('runningTextTrack');
       if (!track) return;
-      let teks;
-      if (todayList.length === 0) {
-        teks = 'Belum ada data pengunjung pada tanggal ini';
-      } else {
-        const items = [...todayList]
-          .sort((a, b) => a.createdAt - b.createdAt)
-          .map(v => {
-            const sisa = remainingCount(v);
-            const keluar = keluarCount(v);
-            const nama = escapeHtml(v.namaPengunjung);
-            const tujuan = escapeHtml(v.yangDikunjungi);
-            let status;
-            if (sisa > 0 && keluar === 0) {
-              status = `🟢 ${nama} → ${tujuan} • di dalam sejak ${v.waktuMasuk}` +
-                (Number(v.jumlah) > 1 ? ` (${sisa} orang)` : '');
-            } else if (sisa > 0) {
-              status = `🟡 ${nama} → ${tujuan} • ${sisa} masih di dalam, ${keluar} sudah keluar`;
-            } else {
-              status = `⚪ ${nama} → ${tujuan} • sudah keluar ${v.waktuKeluar || ''}`.trim();
-            }
-            if (v.selesai) status += ' • ✓ Selesai';
-            return status;
-          });
-        teks = `📋 ${todayList.length} kunjungan • ${activePeople} orang di dalam • ${keluarPeople} orang sudah keluar` +
-          ' &nbsp;&nbsp;✦&nbsp;&nbsp; ' + items.join(' &nbsp;&nbsp;✦&nbsp;&nbsp; ');
-      }
+      const diDalam = todayList.filter(v => !v.waktuKeluar).length;
+      const sudahKeluar = todayList.filter(v => v.waktuKeluar).length;
+      const teks =
+        `🟢 Masih di dalam: ${diDalam} kunjungan (${activePeople} orang)` +
+        ' &nbsp;&nbsp;✦&nbsp;&nbsp; ' +
+        `⚪ Sudah keluar: ${sudahKeluar} kunjungan (${keluarPeople} orang)`;
       // Hanya restart animasi kalau isinya benar-benar berubah.
       if (teks === runningTextCache) return;
       runningTextCache = teks;
