@@ -1088,7 +1088,10 @@
         </div>
         <div class="form-group">
           <label for="namaPengunjung">Nama Pengunjung</label>
-          <input type="text" id="namaPengunjung" placeholder="Nama lengkap pengunjung..." required autocomplete="off" />
+          <div id="daftarNama">
+            <input type="text" id="namaPengunjung" placeholder="Nama lengkap pengunjung..." required autocomplete="off" />
+          </div>
+          <button type="button" id="btnTambahPengunjung" class="btn-tambah-pengunjung">+ Tambah Pengunjung</button>
         </div>
         <div class="form-group">
           <label for="jumlahPengunjung">Jumlah Pengunjung</label>
@@ -1674,8 +1677,9 @@
     form.addEventListener('submit', async function (e) {
       e.preventDefault();
       const tujuan = inputTujuan.value.trim();
-      const nama = inputNama.value.trim();
-      const jumlah = parseInt(inputJumlah.value, 10) || 1;
+      const semuaNama = [inputNama.value, ...document.querySelectorAll('.nama-tambahan')].map(el=>el.value.trim()).filter(Boolean);
+      const nama = semuaNama.join(', ');
+      const jumlah = Math.max(parseInt(inputJumlah.value, 10) || 1, semuaNama.length);
 
       if (!tujuan || !nama) return;
       if (!firebaseReady) {
@@ -1689,6 +1693,7 @@
         tanggal: getTodayISO(),
         yangDikunjungi: tujuan,
         namaPengunjung: nama,
+        namaPengunjungList: semuaNama,
         jumlah: jumlah,
         waktuMasuk: formatTime(now),
         waktuKeluar: null,
@@ -1721,6 +1726,7 @@
       // Reset form dan fokus kembali ke kolom pertama
       inputTujuan.value = '';
       inputNama.value = '';
+      document.querySelectorAll('.nama-baris').forEach(el=>el.remove());
       inputJumlah.value = '1';
       fotoInput.value = '';
       fotoPreview.src = '';
@@ -2781,5 +2787,28 @@
       resetIdle();
     })();
   </script>
+<style>
+.btn-tambah-pengunjung{margin-top:8px;background:#eef2ff;color:#4338ca;border:1px dashed #818cf8;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;width:100%}
+.nama-baris{display:flex;gap:8px;margin-top:8px}
+.nama-baris input{flex:1}
+.nama-hapus{background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;border-radius:10px;padding:0 14px;font-weight:800;cursor:pointer}
+</style>
+<script>
+(function(){
+  var btn=document.getElementById('btnTambahPengunjung');
+  var daftar=document.getElementById('daftarNama');
+  var jumlah=document.getElementById('jumlahPengunjung');
+  function syncJumlah(){ var n=1+document.querySelectorAll('.nama-tambahan').length; if((parseInt(jumlah.value,10)||1)<n) jumlah.value=n; }
+  btn.addEventListener('click',function(){
+    var baris=document.createElement('div'); baris.className='nama-baris';
+    var input=document.createElement('input'); input.type='text'; input.className='nama-tambahan';
+    input.placeholder='Nama pengunjung '+(document.querySelectorAll('.nama-tambahan').length+2)+'...'; input.autocomplete='off';
+    var hapus=document.createElement('button'); hapus.type='button'; hapus.className='nama-hapus'; hapus.textContent='\u00d7'; hapus.title='Hapus nama ini';
+    hapus.addEventListener('click',function(){ baris.remove(); syncJumlah(); });
+    baris.appendChild(input); baris.appendChild(hapus); daftar.appendChild(baris);
+    syncJumlah(); input.focus();
+  });
+})();
+</script>
 </body>
 </html>
