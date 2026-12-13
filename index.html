@@ -7,10 +7,10 @@
   <meta name="theme-color" content="#4f46e5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Pengunjung" />
+  <meta name="apple-mobile-web-app-title" content="Lalulintas" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
-  <title>Pencatatan Pengunjung Masuk & Keluar</title>
+  <title>Kontrol Lalulintas</title>
   <style>
     :root {
       --primary: #4f46e5;
@@ -800,6 +800,15 @@
       background-color: #fecaca;
     }
 
+    /* Kuning: sudah keluar tapi belum selesai pemeriksaan */
+    tr.row-kuning {
+      background-color: #fef9c3;
+    }
+
+    tr.row-kuning:hover {
+      background-color: #fde68a;
+    }
+
     .badge-time {
       display: inline-block;
       background: #f1f5f9;
@@ -926,9 +935,26 @@
 
     .header-actions {
       display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 10px;
+      flex-wrap: nowrap;
       justify-content: center;
+    }
+
+    /* Tombol ikon sejajar di header (ganti password, admin, refresh, kunci) */
+    .btn-icon {
+      width: 54px;
+      height: 46px;
+      padding: 0;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--primary);
+    }
+
+    .btn-icon svg {
+      width: 23px;
+      height: 23px;
     }
 
     .btn-small {
@@ -966,7 +992,7 @@
     <div class="lock-screen" id="lockScreen">
       <div class="lock-card">
         <svg class="lock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-        <h2>PENCATATAN PENGUNJUNG</h2>
+        <h2>KONTROL LALULINTAS</h2>
         <p>Masukkan password untuk membuka aplikasi</p>
         <input type="password" id="lockPassword" placeholder="Password" autocomplete="off" />
         <div class="lock-error" id="lockError"></div>
@@ -977,14 +1003,15 @@
   <div class="container">
     <header>
       <div>
-        <h1>PENCATATAN PENGUNJUNG</h1>
+        <h1>KONTROL LALULINTAS</h1>
         <p style="font-size: 0.88rem; color: var(--muted);">SISTEM LOG KELUAR-MASUK PENGUNJUNG CEPAT</p>
       </div>
       <div class="clock-box" id="liveClock">Memuat waktu...</div>
       <div class="header-actions">
-        <button type="button" class="btn-secondary btn-small" id="btnChangePass">Ganti Password</button>
-        <button type="button" class="btn-secondary btn-small" id="btnChangeAdminPass">Ganti Password Admin</button>
-        <button type="button" class="btn-secondary btn-small" id="btnLock">Kunci</button>
+        <button type="button" class="btn-secondary btn-icon" id="btnChangePass" title="Ganti Password" aria-label="Ganti Password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8 20 3"/><path d="M15.5 7.5l3 3"/></svg></button>
+        <button type="button" class="btn-secondary btn-icon" id="btnChangeAdminPass" title="Ganti Password Admin" aria-label="Ganti Password Admin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 2.8V11c0 4.6-3 7.7-7 9.2C8 18.7 5 15.6 5 11V5.8z"/><circle cx="12" cy="10" r="2"/><path d="M12 12v3.2"/></svg></button>
+        <button type="button" class="btn-secondary btn-icon" id="btnRefresh" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+        <button type="button" class="btn-secondary btn-icon" id="btnLock" title="Kunci" aria-label="Kunci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
       </div>
     </header>
 
@@ -1970,7 +1997,7 @@
               : `<div class="keluar-cell"><div class="keluar-actions"><span class="badge-time">${v.waktuKeluar}</span><button type="button" class="btn-selesai btn-selesai-sm" onclick="completeVisitor('${v.id}')">SELESAI</button></div><button type="button" class="btn-batal-link" onclick="batalKeluar('${v.id}')">↩ Batal Keluar</button></div>`);
 
           return `
-            <tr class="${v.selesai ? 'row-selesai' : 'row-belum'}">
+            <tr class="${v.selesai ? 'row-selesai' : (v.waktuKeluar ? 'row-kuning' : 'row-belum')}">
               <td>${idx + 1}</td>
               <td>${formatDateDisplay(v.tanggal)}</td>
               <td><strong>${escapeHtml(v.yangDikunjungi)}</strong></td>
@@ -2223,8 +2250,9 @@
       }
 
       function drawRow(v, idx, yPos) {
-        // Blok warna baris: hijau kalau sudah Selesai, merah kalau belum.
+        // Blok warna baris: hijau Selesai, kuning sudah keluar belum selesai, merah masih di dalam.
         if (v.selesai) doc.setFillColor(220, 252, 231);
+        else if (v.waktuKeluar) doc.setFillColor(254, 249, 195);
         else doc.setFillColor(254, 226, 226);
         doc.rect(margin, yPos, pageW - margin * 2, rowH, 'F');
         doc.setTextColor(15, 23, 42);
@@ -2315,7 +2343,11 @@
       doc.setFillColor(254, 226, 226);
       doc.setDrawColor(220, 38, 38);
       doc.rect(margin + 40, legendY, 4, 4, 'FD');
-      doc.text('Merah: Belum selesai', margin + 46, legendY + 3.5);
+      doc.text('Merah: Masih di dalam', margin + 46, legendY + 3.5);
+      doc.setFillColor(254, 249, 195);
+      doc.setDrawColor(202, 138, 4);
+      doc.rect(margin + 86, legendY, 4, 4, 'FD');
+      doc.text('Kuning: Keluar, belum selesai', margin + 92, legendY + 3.5);
       doc.setDrawColor(0);
       drawFooter();
       doc.setFontSize(8);
@@ -2635,6 +2667,56 @@
       console.error('Gagal login anonim Firebase:', err);
       setSyncStatus('Gagal terhubung ke Firebase — periksa koneksi internet.');
     }
+  </script>
+  <script>
+    // Refresh manual, auto-refresh 30 menit, auto-logout idle 5 menit
+    (function () {
+      var UNLOCK_KEY = 'pencatatan_pengunjung_unlocked';
+      var ADMIN_KEY = 'pencatatan_pengunjung_admin';
+      function doRefresh() {
+        var btn = document.getElementById('btnRefresh');
+        if (btn) { btn.disabled = true; btn.textContent = '🔄 Memuat…'; }
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistration().then(function (reg) {
+            if (reg) reg.update();
+          }).catch(function () {});
+        }
+        setTimeout(function () { window.location.reload(); }, 300);
+      }
+      var btn = document.getElementById('btnRefresh');
+      if (btn) btn.addEventListener('click', doRefresh);
+
+      // Auto-refresh tiap 30 menit; tunda bila sedang mengisi form / modal terbuka
+      setInterval(function () {
+        var typing = Array.prototype.some.call(
+          document.querySelectorAll('input:not([type="password"]), textarea'),
+          function (el) { return el.offsetParent !== null && el.value && el.value.trim() !== ''; });
+        var modalOpen = !!document.querySelector('.log-modal:not(.hidden)');
+        if (!typing && !modalOpen) doRefresh();
+      }, 30 * 60 * 1000);
+
+      // Auto-logout (kunci) bila tidak ada aktivitas 5 menit
+      var idleTimer = null;
+      function lockNow() {
+        if (sessionStorage.getItem(UNLOCK_KEY) !== '1') return;
+        sessionStorage.removeItem(UNLOCK_KEY);
+        sessionStorage.removeItem(ADMIN_KEY);
+        var err = document.getElementById('lockError');
+        var pw = document.getElementById('lockPassword');
+        if (err) err.textContent = 'Terkunci otomatis karena tidak dipakai 5 menit.';
+        if (pw) pw.value = '';
+        document.getElementById('lockScreen').classList.remove('hidden');
+        setTimeout(function () { if (pw) pw.focus(); }, 100);
+      }
+      function resetIdle() {
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(lockNow, 5 * 60 * 1000);
+      }
+      ['click', 'touchstart', 'keydown', 'mousemove', 'scroll'].forEach(function (ev) {
+        document.addEventListener(ev, resetIdle, { passive: true });
+      });
+      resetIdle();
+    })();
   </script>
 </body>
 </html>
