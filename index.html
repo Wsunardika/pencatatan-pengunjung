@@ -1157,6 +1157,24 @@
     </div>
   </div>
 
+  <!-- Langkah foto di menu Edit. Tombol Pilih Foto adalah label yang
+       ditekan langsung oleh pengguna supaya pemilih kamera/galeri pasti
+       terbuka di iOS (klik programatik setelah dialog confirm diblokir). -->
+  <div class="log-modal hidden" id="editFotoModal">
+    <div class="log-modal-card">
+      <h2>FOTO PENGUNJUNG</h2>
+      <p id="editFotoInfo"></p>
+      <img id="editFotoPreview" class="foto-modal-img" alt="Foto pengunjung" style="display: none;" />
+      <label for="editFotoInput" class="btn-secondary" style="display: block; text-align: center; cursor: pointer; margin-bottom: 8px;">📷 Pilih Foto</label>
+      <input type="file" id="editFotoInput" accept="image/*" style="position: absolute; opacity: 0; width: 1px; height: 1px;" />
+      <div class="log-modal-actions">
+        <button type="button" class="btn-secondary" id="editFotoDeleteBtn">Hapus Foto</button>
+        <button type="button" class="btn-secondary" id="editFotoCancelBtn">Batalkan Edit</button>
+        <button type="button" class="btn-secondary" id="editFotoSaveBtn">Simpan</button>
+      </div>
+    </div>
+  </div>
+
   <!-- jsPDF (UMD) untuk tombol Laporan PDF — hanya membaca data, tidak mengubah data -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
@@ -1501,36 +1519,70 @@
       });
     }
 
-    // Buka pemilih foto (kamera/galeri) untuk menu Edit, kompres hasilnya.
-    // Mengembalikan data URL foto, atau null kalau batal/gagal — edit data
-    // tetap bisa disimpan tanpa mengubah foto.
-    function pickPhoto() {
+    // Langkah foto di menu Edit: modal dengan tombol Pilih Foto yang
+    // ditekan langsung oleh pengguna (klik programatik setelah confirm
+    // diblokir iOS, pemilih file tidak terbuka). Mengembalikan
+    // { batal, foto, hapus }: foto = data URL baru atau null,
+    // hapus = true kalau foto lama diminta dihapus.
+    function editPhotoStep(v) {
       return new Promise((resolve) => {
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.accept = 'image/*';
-        input.style.display = 'none';
-        document.body.appendChild(input);
-        let selesai = false;
+        const modal = document.getElementById('editFotoModal');
+        const info = document.getElementById('editFotoInfo');
+        const preview = document.getElementById('editFotoPreview');
+        const input = document.getElementById('editFotoInput');
+        const deleteBtn = document.getElementById('editFotoDeleteBtn');
+        const cancelBtn = document.getElementById('editFotoCancelBtn');
+        const saveBtn = document.getElementById('editFotoSaveBtn');
+        let fotoBaru = null;
+        let hapus = false;
+
+        input.value = '';
+        if (v.foto) {
+          info.textContent = 'Ini foto saat ini. Pilih foto lain untuk mengganti, atau langsung Simpan.';
+          preview.src = v.foto;
+          preview.style.display = '';
+          deleteBtn.style.display = '';
+        } else {
+          info.textContent = 'Belum ada foto. Ketuk Pilih Foto untuk menambahkan, atau langsung Simpan.';
+          preview.removeAttribute('src');
+          preview.style.display = 'none';
+          deleteBtn.style.display = 'none';
+        }
+        modal.classList.remove('hidden');
+
         const beres = (hasil) => {
-          if (selesai) return;
-          selesai = true;
-          input.remove();
+          modal.classList.add('hidden');
+          input.onchange = null;
+          deleteBtn.onclick = null;
+          cancelBtn.onclick = null;
+          saveBtn.onclick = null;
           resolve(hasil);
         };
-        input.addEventListener('change', async function () {
+        input.onchange = async function () {
           const file = input.files && input.files[0];
-          if (!file) return beres(null);
+          if (!file) return;
           try {
-            beres(await compressPhoto(file));
+            fotoBaru = await compressPhoto(file);
+            hapus = false;
+            preview.src = fotoBaru;
+            preview.style.display = '';
+            deleteBtn.style.display = '';
+            info.textContent = 'Foto baru siap — ketuk Simpan untuk menyimpan.';
           } catch (err) {
             console.warn('Gagal memproses foto:', err);
-            alert('Foto gagal diproses — perubahan lain tetap disimpan.');
-            beres(null);
+            alert('Foto gagal diproses — coba foto lain.');
           }
-        });
-        input.addEventListener('cancel', function () { beres(null); });
-        input.click();
+        };
+        deleteBtn.onclick = function () {
+          fotoBaru = null;
+          hapus = true;
+          preview.removeAttribute('src');
+          preview.style.display = 'none';
+          deleteBtn.style.display = 'none';
+          info.textContent = 'Foto akan dihapus saat disimpan.';
+        };
+        cancelBtn.onclick = function () { beres({ batal: true, foto: null, hapus: false }); };
+        saveBtn.onclick = function () { beres({ batal: false, foto: fotoBaru, hapus: hapus }); };
       });
     }
 
@@ -1780,16 +1832,14 @@
         return;
       }
 
-      // Foto: tawarkan tambah/ganti setelah semua prompt valid.
-      // Batal di pemilih file = edit tetap disimpan tanpa ubah foto.
-      let fotoBaru = null;
-      if (confirm(v.foto ? 'Ganti foto pengunjung?' : 'Tambahkan foto pengunjung?')) {
-        fotoBaru = await pickPhoto();
-      }
+      // Langkah foto: modal tambah/ganti/hapus foto setelah prompt valid.
+      const hasilFoto = await editPhotoStep(v);
+      if (hasilFoto.batal) return;
 
       try {
         const patch = { yangDikunjungi: tujuanBaru, namaPengunjung: namaBaru, jumlah: jumlahBaru, waktuMasuk: masukBaru };
-        if (fotoBaru) patch.foto = fotoBaru;
+        if (hasilFoto.foto) patch.foto = hasilFoto.foto;
+        else if (hasilFoto.hapus) patch.foto = deleteField();
         if (batalKeluar) {
           // Batalkan keluar: kembali ke 'Masih di Dalam', hapus juga
           // tanda Selesai kalau sudah sempat dicek.
