@@ -972,6 +972,30 @@
       line-height: 1;
     }
 
+    /* Running text status pengunjung di bawah judul */
+    .running-text {
+      overflow: hidden;
+      white-space: nowrap;
+      width: 100%;
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+      mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+    }
+
+    .running-text-track {
+      display: inline-block;
+      white-space: nowrap;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--muted);
+      animation: runningTextScroll 30s linear infinite;
+      will-change: transform;
+    }
+
+    @keyframes runningTextScroll {
+      from { transform: translateX(0); }
+      to { transform: translateX(-50%); }
+    }
+
     .btn-small {
       font-size: 0.8rem;
       padding: 6px 12px;
@@ -1019,8 +1043,8 @@
     <header>
       <div>
         <h1>MONITORING LALULINTAS</h1>
-        <p style="font-size: 0.88rem; color: var(--muted);">SISTEM LOG KELUAR-MASUK PENGUNJUNG CEPAT</p>
       </div>
+      <div class="running-text" id="runningText"><div class="running-text-track" id="runningTextTrack"></div></div>
       <div class="clock-box" id="liveClock">Memuat waktu...</div>
       <div class="header-actions">
         <div class="icon-item"><button type="button" class="btn-secondary btn-icon" id="btnChangePass" title="Ganti Password" aria-label="Ganti Password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8 20 3"/><path d="M15.5 7.5l3 3"/></svg></button><span class="icon-caption">Password</span></div>
@@ -1941,6 +1965,50 @@
         `${todayPeople} <span class="stat-unit">orang</span>`;
       document.getElementById('statKeluar').innerHTML =
         `${keluarList.length} <span class="stat-unit">(${keluarPeople} orang)</span>`;
+      updateRunningText(todayList, activePeople, keluarPeople);
+    }
+
+    // Running text di bawah judul: ringkasan + status tiap pengunjung
+    // pada tanggal yang ditampilkan, yang masih di dalam maupun sudah keluar.
+    let runningTextCache = '';
+    function updateRunningText(todayList, activePeople, keluarPeople) {
+      const track = document.getElementById('runningTextTrack');
+      if (!track) return;
+      let teks;
+      if (todayList.length === 0) {
+        teks = 'Belum ada data pengunjung pada tanggal ini';
+      } else {
+        const items = [...todayList]
+          .sort((a, b) => a.createdAt - b.createdAt)
+          .map(v => {
+            const sisa = remainingCount(v);
+            const keluar = keluarCount(v);
+            const nama = escapeHtml(v.namaPengunjung);
+            const tujuan = escapeHtml(v.yangDikunjungi);
+            let status;
+            if (sisa > 0 && keluar === 0) {
+              status = `🟢 ${nama} → ${tujuan} • di dalam sejak ${v.waktuMasuk}` +
+                (Number(v.jumlah) > 1 ? ` (${sisa} orang)` : '');
+            } else if (sisa > 0) {
+              status = `🟡 ${nama} → ${tujuan} • ${sisa} masih di dalam, ${keluar} sudah keluar`;
+            } else {
+              status = `⚪ ${nama} → ${tujuan} • sudah keluar ${v.waktuKeluar || ''}`.trim();
+            }
+            if (v.selesai) status += ' • ✓ Selesai';
+            return status;
+          });
+        teks = `📋 ${todayList.length} kunjungan • ${activePeople} orang di dalam • ${keluarPeople} orang sudah keluar` +
+          ' &nbsp;&nbsp;✦&nbsp;&nbsp; ' + items.join(' &nbsp;&nbsp;✦&nbsp;&nbsp; ');
+      }
+      // Hanya restart animasi kalau isinya benar-benar berubah.
+      if (teks === runningTextCache) return;
+      runningTextCache = teks;
+      const isi = teks + ' &nbsp;&nbsp;✦&nbsp;&nbsp; ';
+      track.innerHTML = isi + isi;
+      const durasi = Math.max(18, Math.round(teks.replace(/<[^>]*>/g, '').length * 0.32));
+      track.style.animation = 'none';
+      void track.offsetWidth;
+      track.style.animation = `runningTextScroll ${durasi}s linear infinite`;
     }
 
     // Render Tabel (Pengunjung aktif selalu di paling atas)
