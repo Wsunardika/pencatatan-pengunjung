@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="Lalulintas" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
-  <title>Kontrol Lalulintas</title>
+  <title>Monitoring Lalulintas</title>
   <style>
     :root {
       --primary: #4f46e5;
@@ -957,6 +957,21 @@
       height: 23px;
     }
 
+    /* Ikon + keterangan di bawahnya */
+    .icon-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-caption {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--muted);
+      line-height: 1;
+    }
+
     .btn-small {
       font-size: 0.8rem;
       padding: 6px 12px;
@@ -992,7 +1007,7 @@
     <div class="lock-screen" id="lockScreen">
       <div class="lock-card">
         <svg class="lock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-        <h2>KONTROL LALULINTAS</h2>
+        <h2>MONITORING LALULINTAS</h2>
         <p>Masukkan password untuk membuka aplikasi</p>
         <input type="password" id="lockPassword" placeholder="Password" autocomplete="off" />
         <div class="lock-error" id="lockError"></div>
@@ -1003,15 +1018,15 @@
   <div class="container">
     <header>
       <div>
-        <h1>KONTROL LALULINTAS</h1>
+        <h1>MONITORING LALULINTAS</h1>
         <p style="font-size: 0.88rem; color: var(--muted);">SISTEM LOG KELUAR-MASUK PENGUNJUNG CEPAT</p>
       </div>
       <div class="clock-box" id="liveClock">Memuat waktu...</div>
       <div class="header-actions">
-        <button type="button" class="btn-secondary btn-icon" id="btnChangePass" title="Ganti Password" aria-label="Ganti Password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8 20 3"/><path d="M15.5 7.5l3 3"/></svg></button>
-        <button type="button" class="btn-secondary btn-icon" id="btnChangeAdminPass" title="Ganti Password Admin" aria-label="Ganti Password Admin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 2.8V11c0 4.6-3 7.7-7 9.2C8 18.7 5 15.6 5 11V5.8z"/><circle cx="12" cy="10" r="2"/><path d="M12 12v3.2"/></svg></button>
-        <button type="button" class="btn-secondary btn-icon" id="btnRefresh" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
-        <button type="button" class="btn-secondary btn-icon" id="btnLock" title="Kunci" aria-label="Kunci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+        <div class="icon-item"><button type="button" class="btn-secondary btn-icon" id="btnChangePass" title="Ganti Password" aria-label="Ganti Password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8 20 3"/><path d="M15.5 7.5l3 3"/></svg></button><span class="icon-caption">Password</span></div>
+        <div class="icon-item"><button type="button" class="btn-secondary btn-icon" id="btnChangeAdminPass" title="Ganti Password Admin" aria-label="Ganti Password Admin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 2.8V11c0 4.6-3 7.7-7 9.2C8 18.7 5 15.6 5 11V5.8z"/><circle cx="12" cy="10" r="2"/><path d="M12 12v3.2"/></svg></button><span class="icon-caption">Admin</span></div>
+        <div class="icon-item"><button type="button" class="btn-secondary btn-icon" id="btnRefresh" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><span class="icon-caption">Refresh</span></div>
+        <div class="icon-item"><button type="button" class="btn-secondary btn-icon" id="btnLock" title="Kunci" aria-label="Kunci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button><span class="icon-caption">Kunci</span></div>
       </div>
     </header>
 
